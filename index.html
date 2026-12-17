@@ -1,0 +1,2775 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVH Creative Utility Suite</title>
+  <!-- Font Manrope -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- opentype.js for Font Parsing, Conversion & Vietnamese Auto-Composition -->
+  <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+  <!-- pako for WOFF zlib compression -->
+  <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+  <!-- JSZip for packaging dragged/dropped images into a ZIP archive -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Three.js for An Việt 360° Viewer & High-Res Capture -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --navy: #1e2a78;
+      --slate: #475569;
+      --glass-bg: rgba(255, 255, 255, 0.62);
+      --glass-bg-strong: rgba(255, 255, 255, 0.82);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-edge: rgba(148, 163, 184, 0.24);
+      --shadow-soft: 0 12px 36px rgba(30, 42, 120, 0.06), 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-pill: 0 4px 14px rgba(30, 42, 120, 0.09), 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #0f172a;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(219, 234, 254, 0.85) 0%, transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(224, 231, 255, 0.82) 0%, transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(226, 232, 240, 0.7) 0%, transparent 50%),
+        #f4f7fc;
+      background-attachment: fixed;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border-radius: 22px;
+    }
+
+    .glass-sub {
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-edge);
+      border-radius: 16px;
+    }
+
+    .tab-rail {
+      background: rgba(226, 232, 244, 0.58);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: inset 0 1px 3px rgba(30, 42, 120, 0.06), 0 6px 20px rgba(30, 42, 120, 0.04);
+      border-radius: 9999px;
+      padding: 6px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--slate);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9999px;
+      padding: 10px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .tab-btn:hover:not(.active) {
+      color: var(--navy);
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--navy);
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow: var(--shadow-pill);
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-edge);
+      background: rgba(255, 255, 255, 0.85);
+      color: #1e293b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: #ffffff;
+      border-color: rgba(30, 42, 120, 0.32);
+      color: var(--navy);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(30, 42, 120, 0.08);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-navy {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+      box-shadow: 0 6px 18px rgba(30, 42, 120, 0.2);
+    }
+    .btn-navy:hover:not(:disabled) {
+      background: #172060;
+      border-color: #172060;
+      color: #ffffff;
+    }
+
+    .btn-outline-navy {
+      background: rgba(30, 42, 120, 0.06);
+      color: var(--navy);
+      border-color: rgba(30, 42, 120, 0.22);
+    }
+    .btn-outline-navy:hover:not(:disabled) {
+      background: rgba(30, 42, 120, 0.11);
+    }
+
+    .field {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      height: 38px;
+      padding: 0 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field:focus {
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(30, 42, 120, 0.1);
+    }
+
+    .drop-zone {
+      border: 1.5px dashed rgba(30, 42, 120, 0.28);
+      background: rgba(255, 255, 255, 0.45);
+      border-radius: 18px;
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+      cursor: pointer;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--navy);
+      background: rgba(255, 255, 255, 0.84);
+      transform: translateY(-2px) scale(1.005);
+      box-shadow: 0 12px 28px rgba(30, 42, 120, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    #globalDragOverlay {
+      position: fixed;
+      inset: 16px;
+      z-index: 9990;
+      border-radius: 28px;
+      background: rgba(244, 247, 252, 0.56);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 2px dashed rgba(30, 42, 120, 0.58);
+      box-shadow: inset 0 0 60px rgba(30, 42, 120, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 25px 60px rgba(15, 23, 42, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.975);
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    body.global-dragging #globalDragOverlay {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .global-drag-badge {
+      padding: 28px 40px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 20px 50px rgba(30, 42, 120, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
+      text-align: center;
+      max-width: 480px;
+      animation: dragFloat 1.9s ease-in-out infinite;
+    }
+    @keyframes dragFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .tab-panel { display: none; animation: fadeIn 0.25s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #appToast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 9999;
+      min-width: 280px;
+      max-width: 400px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(30, 42, 120, 0.18);
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+      transform: translateX(130%);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #appToast.show { transform: translateX(0); opacity: 1; }
+
+    #v360-container {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 150px);
+      min-height: 600px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #090b0f;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      user-select: none;
+      --v360-bg-glass: rgba(18, 21, 28, 0.65);
+      --v360-border-glass: rgba(255, 255, 255, 0.16);
+      --v360-border-glow: rgba(96, 165, 250, 0.75);
+      --v360-text-main: #f8fafc;
+      --v360-text-muted: #94a3b8;
+      --v360-accent: #3b82f6;
+      --v360-accent-hover: #2563eb;
+      color: var(--v360-text-main);
+    }
+    #v360-viewer {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      transition: filter 0.3s ease;
+    }
+    #v360-viewer:active { cursor: grabbing; }
+    #v360-container.v360-dragging #v360-viewer { filter: blur(6px) brightness(0.7); }
+
+    #v360-viewfinderWrapper {
+      position: absolute; inset: 0; z-index: 8; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+      padding-bottom: 54px;
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    #v360-viewfinderWrapper.active { opacity: 1; }
+    #v360-viewfinderWrapper.fullscreen-mode { padding-bottom: 0; }
+    #v360-viewfinderBox {
+      position: relative;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 9999px rgba(7, 9, 14, 0.62), inset 0 0 24px rgba(0, 0, 0, 0.15);
+      border-radius: 4px;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), height 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #v360-viewfinderWrapper.fullscreen-mode #v360-viewfinderBox {
+      border: none;
+      box-shadow: none;
+    }
+    .v360-corner {
+      position: absolute; width: 16px; height: 16px;
+      border-color: #60a5fa; border-style: solid;
+    }
+    .v360-tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-top-left-radius: 4px; }
+    .v360-tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-top-right-radius: 4px; }
+    .v360-bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-bottom-left-radius: 4px; }
+    .v360-br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-bottom-right-radius: 4px; }
+    #v360-vfBadge {
+      position: absolute; top: -28px; right: 0;
+      padding: 3px 10px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 11px; font-weight: 600; color: #e2e8f0;
+      letter-spacing: 0.02em; white-space: nowrap;
+    }
+    #v360-viewfinderWrapper.fullscreen-mode #v360-vfBadge { display: none; }
+    .v360-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+      background-position: -1px -1px;
+    }
+    #v360-viewfinderWrapper.fullscreen-mode .v360-grid { opacity: 0.35; }
+
+    #v360-dragOverlay {
+      position: absolute; inset: 16px; z-index: 40;
+      border-radius: 28px;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 2px dashed var(--v360-border-glow);
+      box-shadow: inset 0 0 60px rgba(59, 130, 246, 0.22), 0 25px 50px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transform: scale(0.98);
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #v360-container.v360-dragging #v360-dragOverlay { opacity: 1; transform: scale(1); }
+    .v360-drag-badge {
+      padding: 18px 32px; border-radius: 20px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      animation: dragFloat 1.8s ease-in-out infinite;
+    }
+    .v360-drag-badge strong { display: block; font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .v360-drag-badge span { font-size: 13px; color: #93c5fd; }
+
+    #v360-dropzone {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #161b26 0%, #090b0f 100%);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    #v360-dropzone.hidden { opacity: 0; pointer-events: none; transform: scale(1.03); }
+    .v360-drop-card {
+      padding: 44px 48px; border-radius: 26px; text-align: center;
+      background: var(--v360-bg-glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--v360-border-glass);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      max-width: 520px; width: 90%;
+    }
+    .v360-brand-tag {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: #93c5fd; background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .v360-drop-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 10px; letter-spacing: -0.02em; color: #fff; }
+    .v360-drop-card p { font-size: 14px; color: var(--v360-text-muted); line-height: 1.65; margin-bottom: 28px; }
+    .v360-drop-credit {
+      margin-top: 22px; padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px; color: var(--v360-text-muted);
+    }
+
+    #v360-toolbar {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      z-index: 15; display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 20px;
+      background: var(--v360-bg-glass); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      border: 1px solid var(--v360-border-glass);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      flex-wrap: nowrap; max-width: 96%; overflow-x: auto;
+    }
+    #v360-toolbar.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 28px); }
+    .v360-btn {
+      position: relative; overflow: hidden;
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 10px 18px; border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer; white-space: nowrap;
+      color: var(--v360-text-main); background: rgba(255, 255, 255, 0.08);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .v360-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.25); transform: translateY(-1px); }
+    .v360-btn:active { transform: scale(0.95); }
+    .v360-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+    .v360-btn-primary {
+      background: var(--v360-accent); border-color: rgba(255, 255, 255, 0.2); color: #fff;
+      box-shadow: 0 4px 16px rgba(59, 130, 246, 0.35);
+    }
+    .v360-btn-primary:hover { background: var(--v360-accent-hover); box-shadow: 0 6px 22px rgba(59, 130, 246, 0.55); }
+    .v360-select {
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      padding: 10px 14px; border-radius: 13px;
+      background: rgba(255, 255, 255, 0.08); color: var(--v360-text-main);
+      border: 1px solid var(--v360-border-glass); outline: none; cursor: pointer;
+    }
+    .v360-select option { background: #161b26; color: #fff; }
+    .v360-divider { width: 1px; height: 24px; background: var(--v360-border-glass); margin: 0 2px; flex-shrink: 0; }
+    .v360-spinner {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff;
+      animation: v360Spin 0.7s linear infinite; display: none;
+    }
+    .v360-btn.loading .v360-spinner { display: inline-block; }
+    @keyframes v360Spin { to { transform: rotate(360deg); } }
+
+    #v360-hudInfo {
+      position: absolute; top: 20px; left: 20px; z-index: 15;
+      padding: 12px 18px; border-radius: 16px;
+      background: var(--v360-bg-glass); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--v360-border-glass);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      font-size: 12px; color: var(--v360-text-muted); line-height: 1.6;
+      transition: opacity 0.3s ease;
+    }
+    #v360-hudInfo strong { color: var(--v360-text-main); font-weight: 600; }
+    #v360-hudInfo.hidden { opacity: 0; pointer-events: none; }
+
+    #v360-brandHud {
+      position: absolute; bottom: 24px; right: 24px; z-index: 14;
+      padding: 8px 14px; border-radius: 14px; text-align: right;
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      line-height: 1.45; pointer-events: none; transition: opacity 0.3s ease;
+    }
+    #v360-brandHud.hidden { opacity: 0; pointer-events: none; }
+    .v360-brand-hud-title { font-size: 11.5px; font-weight: 700; color: rgba(248, 250, 252, 0.9); }
+    .v360-brand-hud-sub { font-size: 10px; font-weight: 500; color: rgba(226, 232, 240, 0.68); margin-top: 1px; }
+
+    #v360-shutterFrame {
+      position: absolute; inset: 0; z-index: 45; pointer-events: none;
+      border: 0px solid rgba(255, 255, 255, 0.85);
+      opacity: 0; transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #v360-shutterFrame.snap { border-width: 18px; opacity: 1; }
+    #v360-flash {
+      position: absolute; inset: 0; background: #fff; z-index: 50;
+      opacity: 0; pointer-events: none; transition: opacity 0.28s ease-out;
+    }
+    #v360-toast {
+      position: absolute; top: 20px; right: 20px; z-index: 60;
+      padding: 12px 18px; border-radius: 14px;
+      background: rgba(16, 24, 39, 0.92); backdrop-filter: blur(20px);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+      font-size: 13px; color: #ecfdf5;
+      transform: translateX(120%); opacity: 0;
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+    }
+    #v360-toast.show { transform: translateX(0); opacity: 1; }
+    #v360-toast small { display: block; font-size: 11px; color: #6ee7b7; margin-top: 2px; }
+
+    .img-card {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .img-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(30, 42, 120, 0.08);
+    }
+    .img-card.cover { border: 2px solid var(--navy); }
+
+    .glyph-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .glyph-pill:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(30, 42, 120, 0.14); }
+    .glyph-ok { background: rgba(241, 245, 249, 0.9); color: #1e2a78; }
+    .glyph-vn { background: rgba(220, 252, 231, 0.95); color: #166534; border-color: rgba(22, 163, 74, 0.38); }
+    .glyph-miss { background: rgba(254, 242, 242, 0.9); color: #991b1b; border-color: rgba(220, 38, 38, 0.3); }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #1e2a78;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <div id="appToast" role="status" aria-live="polite">
+    <div id="appToastTitle" class="text-sm font-extrabold text-[#1e2a78]">Thông báo</div>
+    <div id="appToastBody" class="text-xs font-medium text-slate-600 mt-0.5 leading-relaxed"></div>
+  </div>
+
+  <div id="globalDragOverlay" aria-hidden="true">
+    <div class="global-drag-badge">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-[#1e2a78]/10 border border-[#1e2a78]/20 flex items-center justify-center text-[#1e2a78] mb-3.5">
+        <svg class="icon !w-6 !h-6" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+      </div>
+      <div id="dragOverlayTitle" class="text-base sm:text-lg font-extrabold text-[#1e2a78]">Thả file vào đây</div>
+      <div id="dragOverlaySub" class="text-xs sm:text-sm font-medium text-slate-600 mt-1.5 leading-relaxed">Hỗ trợ kéo thả trực tiếp trên trình duyệt</div>
+    </div>
+  </div>
+
+  <div class="max-w-[1320px] mx-auto px-4 sm:px-6 py-5">
+    <header class="flex flex-col items-center gap-4 mb-5">
+      <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-white/80 border border-white shadow-sm text-[#1e2a78]">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-[#1e2a78]">AVH Creative Utility Suite</h1>
+            <p class="text-[11px] font-medium text-slate-500">Bộ công cụ xử lý ảnh, font chữ, video &amp; trình chiếu 360° nội bộ</p>
+          </div>
+        </div>
+        <div class="text-[11px] font-semibold text-slate-500 bg-white/60 border border-white/80 px-3 py-1.5 rounded-full">
+          Xử lý trực tiếp trên trình duyệt • Bảo mật cục bộ
+        </div>
+      </div>
+
+      <nav class="tab-rail" role="tablist" aria-label="Chuyển đổi công cụ">
+        <button class="tab-btn active" data-tab="tab-image" role="tab" aria-selected="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>1. ĐỔI TÊN &amp; RESIZE ẢNH</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-font" role="tab" aria-selected="false">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+          <span>2. CHUYỂN ĐỔI FONT</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-video" role="tab" aria-selected="false">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+          <span>3. CHUYỂN ĐỔI VIDEO</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-360" role="tab" aria-selected="false">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><path d="M12 3a15 15 0 0 1 0 18"/></svg>
+          <span>4. AN VIỆT 360° CAPTURE</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- TAB 1: ĐỔI TÊN & RESIZE ẢNH -->
+    <section id="tab-image" class="tab-panel active space-y-5">
+      <div class="glass-panel p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="text-lg font-extrabold text-[#1e2a78]">Đổi tên &amp; Resize ảnh hàng loạt</h2>
+            <p class="text-xs font-medium text-slate-500 mt-1">Chọn thư mục để ghi đè trực tiếp hoặc kéo thả ảnh/thư mục để xuất file ZIP</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" id="pickFolderBtn" class="btn btn-outline-navy">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span>Chọn thư mục ảnh</span>
+            </button>
+            <button type="button" id="processBtn" class="btn btn-navy" disabled>
+              <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              <span>Thực thi ngay</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <div class="glass-sub p-3.5 flex flex-col gap-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="enableResize" checked />
+              <span>Resize cạnh lớn nhất</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="maxSideInput" value="1500" min="300" max="6000" step="50" class="field w-full" />
+              <span class="text-xs font-bold text-slate-500">px</span>
+            </div>
+          </div>
+
+          <div class="glass-sub p-3.5 flex flex-col gap-2">
+            <label class="text-xs font-bold text-slate-700" for="outputFormat">Định dạng xuất</label>
+            <select id="outputFormat" class="field w-full">
+              <option value="keep" selected>Giữ đuôi gốc</option>
+              <option value="image/jpeg">Chuẩn hóa sang .jpg</option>
+              <option value="image/webp">Chuẩn hóa sang .webp</option>
+              <option value="image/png">Chuẩn hóa sang .png</option>
+            </select>
+          </div>
+
+          <div class="glass-sub p-3.5 flex flex-col gap-2">
+            <label class="text-xs font-bold text-slate-700" for="renameMode">Chế độ đổi tên</label>
+            <select id="renameMode" class="field w-full">
+              <option value="number" selected>Đánh số tự động</option>
+              <option value="custom">Cú pháp tùy chọn</option>
+              <option value="keep">Không đổi tên</option>
+            </select>
+          </div>
+
+          <div id="numberConfigBox" class="glass-sub p-3.5 flex flex-col gap-2">
+            <span class="text-xs font-bold text-slate-700">Cấu hình số</span>
+            <div class="flex items-center gap-2">
+              <select id="padFormat" class="field flex-1">
+                <option value="2" selected>01, 02...</option>
+                <option value="1">1, 2...</option>
+                <option value="3">001, 002...</option>
+              </select>
+              <input type="number" id="startIndexInput" value="1" min="0" class="field w-20" title="Số bắt đầu" />
+            </div>
+          </div>
+        </div>
+
+        <div id="customSyntaxRow" class="hidden glass-sub p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex-1 flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700 whitespace-nowrap" for="customPrefix">Tiền tố:</label>
+            <input type="text" id="customPrefix" value="AVH-" class="field w-full" placeholder="Ví dụ: AVH-" />
+          </div>
+          <div class="flex-1 flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700 whitespace-nowrap" for="customSuffix">Hậu tố:</label>
+            <input type="text" id="customSuffix" value="" class="field w-full" placeholder="Ví dụ: -web" />
+          </div>
+          <div class="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            Mẫu: <strong id="syntaxPreview" class="text-[#1e2a78]">AVH-01.jpg</strong>
+          </div>
+        </div>
+
+        <div id="saveModeRow" class="glass-sub p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700">
+            <span class="text-slate-500">Nơi lưu ảnh:</span>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="saveMode" value="overwrite" checked class="accent-[#1e2a78] w-4 h-4 cursor-pointer" />
+              <span>Ghi đè trực tiếp trong thư mục gốc</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="saveMode" value="subfolder" class="accent-[#1e2a78] w-4 h-4 cursor-pointer" />
+              <span>Tạo thư mục con riêng (giữ nguyên ảnh gốc)</span>
+            </label>
+          </div>
+          <div id="subfolderNameWrap" class="hidden flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700 whitespace-nowrap" for="subfolderNameInput">Tên thư mục:</label>
+            <input type="text" id="subfolderNameInput" value="avh-output" class="field w-44" placeholder="VD: resized-1500" />
+          </div>
+        </div>
+
+        <input type="file" id="imgFallbackInput" accept="image/*" multiple hidden />
+        <div id="imgDropZone" class="drop-zone p-6 text-center">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-[#1e2a78]/10 text-[#1e2a78] flex items-center justify-center mb-2">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+          </div>
+          <div class="text-sm font-bold text-slate-700">Kéo thả ảnh hoặc thư mục vào đây, hoặc bấm để chọn ảnh</div>
+          <div class="text-xs font-medium text-slate-500 mt-1">Hỗ trợ JPG, JPEG, PNG, WEBP, GIF, AVIF</div>
+        </div>
+      </div>
+
+      <div id="folderStatusBar" class="hidden glass-panel px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div id="folderInfo" class="text-xs font-bold text-slate-700">Thư mục: —</div>
+        <button type="button" id="sortNameBtn" class="btn !h-8 !px-3 !text-xs">Sắp xếp A→Z</button>
+      </div>
+
+      <div id="imgContent"></div>
+    </section>
+
+    <!-- TAB 2: CHUYỂN ĐỔI FONT & VIỆT HÓA -->
+    <section id="tab-font" class="tab-panel space-y-5">
+      <div class="glass-panel p-5 sm:p-6">
+        <h2 class="text-lg font-extrabold text-[#1e2a78]">Chuyển đổi Font &amp; Kiểm tra Việt hóa</h2>
+        <p class="text-xs font-medium text-slate-500 mt-1 mb-4">Hỗ trợ đầy đủ .TTF, .OTF, .WOFF, .WOFF2 — kiểm tra độ phủ tiếng Việt và ghép dấu tự động/thủ công</p>
+
+        <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" hidden />
+        <div id="fontDropZone" class="drop-zone p-8 text-center">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-[#1e2a78]/10 text-[#1e2a78] flex items-center justify-center mb-2">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+          </div>
+          <div class="text-sm font-bold text-slate-700">Kéo thả file Font vào đây hoặc bấm để chọn</div>
+          <div class="text-xs font-medium text-slate-500 mt-1">Hỗ trợ .TTF, .OTF, .WOFF, .WOFF2</div>
+        </div>
+      </div>
+
+      <div id="fontInfoBox" class="hidden glass-panel p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="glass-sub p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">Tên file</div>
+            <div id="fiFileName" class="text-xs font-extrabold text-slate-800 truncate mt-1">—</div>
+          </div>
+          <div class="glass-sub p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">Family</div>
+            <div id="fiFamily" class="text-xs font-extrabold text-slate-800 truncate mt-1">—</div>
+          </div>
+          <div class="glass-sub p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">Style</div>
+            <div id="fiStyle" class="text-xs font-extrabold text-slate-800 truncate mt-1">—</div>
+          </div>
+          <div class="glass-sub p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">Số Glyph</div>
+            <div id="fiGlyphs" class="text-xs font-extrabold text-slate-800 mt-1">—</div>
+          </div>
+          <div class="glass-sub p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">Phủ tiếng Việt</div>
+            <div id="fiVnCoverage" class="text-xs font-extrabold text-[#1e2a78] mt-1">—</div>
+          </div>
+        </div>
+
+        <div class="glass-sub p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs font-bold text-slate-700">Xem trước trực tiếp</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold text-slate-500">Cỡ chữ:</span>
+              <input type="range" id="fontSizeSlider" min="16" max="96" value="48" class="w-28 accent-[#1e2a78]" />
+              <span id="fontSizeVal" class="text-[11px] font-bold text-slate-700 w-10 text-right">48px</span>
+            </div>
+          </div>
+          <textarea id="fontPreviewText" rows="2" class="w-full p-4 rounded-xl bg-white/80 border border-slate-200/80 outline-none resize-y text-slate-900" style="font-size: 48px; line-height: 1.35;">Tôi yêu thiết kế sáng tạo 0123456789</textarea>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Bảng ký tự tiếng Việt</span>
+            <span id="vnMissingBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 border border-slate-200 text-slate-600">—</span>
+          </div>
+          <div id="vnGlyphGrid" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div id="specialGlyphsSection" class="hidden space-y-2.5 pt-3 border-t border-slate-200/70">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold text-slate-700">Ký tự đặc biệt &amp; Biến thể thiết kế (Swash / Alternate / Ligature)</span>
+              <p class="text-[11px] font-medium text-slate-500 mt-0.5">Toàn bộ glyph đặc biệt của font gốc được giữ nguyên 100% khi xuất bản Việt hóa</p>
+            </div>
+            <span id="specialGlyphsBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 border border-slate-200 text-slate-600">0 ký tự</span>
+          </div>
+          <div id="specialGlyphGrid" class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-1"></div>
+        </div>
+      </div>
+
+      <div id="fontConvertBox" class="hidden glass-panel p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="fontOutputFormat" class="text-xs font-bold text-slate-700">Xuất định dạng:</label>
+          <select id="fontOutputFormat" class="field w-48">
+            <option value="ttf" selected>.TTF (TrueType)</option>
+            <option value="otf">.OTF (OpenType)</option>
+            <option value="woff">.WOFF (Web Font)</option>
+            <option value="woff2">.WOFF2 (Siêu nhẹ)</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" id="manualVnToggleBtn" class="btn">Việt hóa thủ công (Điều chỉnh)</button>
+          <button type="button" id="autoVnBtn" class="btn btn-outline-navy">Tự động ghép dấu Việt hóa cơ bản</button>
+          <button type="button" id="convertFontBtn" class="btn btn-navy">Chuyển đổi &amp; Tải xuống</button>
+        </div>
+      </div>
+
+      <div id="manualVnPanel" class="hidden glass-panel p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-[#1e2a78]">Chỉnh sửa dấu tiếng Việt thủ công</h3>
+            <p class="text-xs font-medium text-slate-500 mt-0.5">Chọn ký tự cần chỉnh vị trí/kích thước dấu, xem trước trực tiếp rồi xuất file .TTF</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="manualVnUndoBtn" class="btn !h-8 !px-3 !text-xs" disabled title="Phím tắt: Ctrl + Z">↩ Hoàn tác (Ctrl+Z)</button>
+            <span id="manualVnStatus" class="text-[11px] font-bold px-3 py-1 rounded-full bg-white/80 border border-slate-200 text-slate-600">Chưa có thay đổi</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-5 flex flex-col items-center gap-2">
+            <canvas id="vnEditorCanvas" width="320" height="280" class="w-full max-w-[320px] rounded-2xl bg-white border border-slate-200/80 shadow-inner"></canvas>
+            <span class="text-[11px] font-medium text-slate-500">Đường nét đứt màu xanh: Baseline của chữ</span>
+          </div>
+
+          <div class="lg:col-span-7 space-y-4">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <label for="manualVnCharSelect" class="text-xs font-bold text-slate-700">Chọn ký tự:</label>
+              <select id="manualVnCharSelect" class="field min-w-[180px]"></select>
+              <button type="button" id="manualVnResetCharBtn" class="btn !h-[38px] !px-3.5 !text-xs">Đặt lại mặc định</button>
+            </div>
+
+            <div class="glass-sub p-4 space-y-3">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Dấu 1 (Dấu phụ / Dấu chính)</div>
+              <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                <label for="vnOffsetX">Dịch ngang (X):</label>
+                <input type="range" id="vnOffsetX" min="-300" max="300" value="0" class="w-full accent-[#1e2a78]" />
+                <span id="vnOffsetXVal" class="text-right text-slate-600">0</span>
+              </div>
+              <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                <label for="vnOffsetY">Dịch dọc (Y):</label>
+                <input type="range" id="vnOffsetY" min="-300" max="300" value="0" class="w-full accent-[#1e2a78]" />
+                <span id="vnOffsetYVal" class="text-right text-slate-600">0</span>
+              </div>
+              <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                <label for="vnScale">Tỷ lệ dấu:</label>
+                <input type="range" id="vnScale" min="0.5" max="2.0" step="0.05" value="1" class="w-full accent-[#1e2a78]" />
+                <span id="vnScaleVal" class="text-right text-slate-600">1.00×</span>
+              </div>
+
+              <div id="vnMark2Controls" class="hidden pt-3 mt-2 border-t border-slate-200/80 space-y-3">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Dấu 2 (Dấu thanh phía trên / dưới)</div>
+                <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                  <label for="vnOffsetX2">Dịch ngang (X2):</label>
+                  <input type="range" id="vnOffsetX2" min="-300" max="300" value="0" class="w-full accent-[#1e2a78]" />
+                  <span id="vnOffsetX2Val" class="text-right text-slate-600">0</span>
+                </div>
+                <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                  <label for="vnOffsetY2">Dịch dọc (Y2):</label>
+                  <input type="range" id="vnOffsetY2" min="-300" max="300" value="0" class="w-full accent-[#1e2a78]" />
+                  <span id="vnOffsetY2Val" class="text-right text-slate-600">0</span>
+                </div>
+                <div class="grid grid-cols-[110px_1fr_52px] items-center gap-3 text-xs font-bold text-slate-700">
+                  <label for="vnScale2">Tỷ lệ dấu 2:</label>
+                  <input type="range" id="vnScale2" min="0.5" max="2.0" step="0.05" value="1" class="w-full accent-[#1e2a78]" />
+                  <span id="vnScale2Val" class="text-right text-slate-600">1.00×</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" id="manualVnApplyBtn" class="btn btn-outline-navy">Lưu chỉnh sửa ký tự này</button>
+              <button type="button" id="manualVnApplyGroupBtn" class="btn">Áp dụng cùng nhóm dấu</button>
+              <button type="button" id="manualVnApplyCaseBtn" class="btn">Áp dụng cả nhóm hoa/thường</button>
+              <button type="button" id="manualVnExportBtn" class="btn btn-navy">Xuất Font VN (.TTF)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CHUYỂN ĐỔI VIDEO & ÂM THANH -->
+    <section id="tab-video" class="tab-panel space-y-5">
+      <div class="glass-panel p-5 sm:p-6">
+        <h2 class="text-lg font-extrabold text-[#1e2a78]">Chuyển đổi Video &amp; Tách âm thanh</h2>
+        <p class="text-xs font-medium text-slate-500 mt-1 mb-4">Hỗ trợ chuyển đổi trực tiếp trên trình duyệt sang Video (.WEBM/.MP4) hoặc tách âm thanh (.WAV)</p>
+
+        <input type="file" id="videoFileInput" accept="video/*" hidden />
+        <div id="videoDropZone" class="drop-zone p-8 text-center">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-[#1e2a78]/10 text-[#1e2a78] flex items-center justify-center mb-2">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+          </div>
+          <div class="text-sm font-bold text-slate-700">Kéo thả file Video vào đây hoặc bấm để chọn</div>
+          <div class="text-xs font-medium text-slate-500 mt-1">Hỗ trợ .MP4, .WEBM, .MOV, .MKV, .AVI</div>
+        </div>
+      </div>
+
+      <div id="videoWorkspace" class="hidden glass-panel p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7">
+            <video id="videoPreview" controls class="w-full rounded-2xl bg-slate-900 max-h-[380px]"></video>
+          </div>
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div class="glass-sub p-4 space-y-2 text-xs">
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Tên file:</span><strong id="vidName" class="text-slate-800 truncate max-w-[180px]">—</strong></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Dung lượng:</span><strong id="vidSize" class="text-slate-800">—</strong></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Độ phân giải:</span><strong id="vidRes" class="text-slate-800">—</strong></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Thời lượng:</span><strong id="vidDur" class="text-slate-800">—</strong></div>
+            </div>
+
+            <div class="glass-sub p-4 space-y-3">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1.5" for="videoOutputFormat">Định dạng xuất:</label>
+                <select id="videoOutputFormat" class="field w-full">
+                  <option value="webm">Video .WEBM (VP8/VP9)</option>
+                  <option value="mp4">Video .MP4 (nếu trình duyệt hỗ trợ)</option>
+                  <option value="wav">Âm thanh .WAV (Tách nhạc/tiếng)</option>
+                </select>
+              </div>
+              <button type="button" id="convertVideoBtn" class="btn btn-navy w-full">Chuyển đổi &amp; Tải xuống</button>
+              <div id="videoProgressWrap" class="hidden space-y-1">
+                <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div id="videoProgressBar" class="h-full bg-[#1e2a78] transition-all duration-150" style="width:0%"></div>
+                </div>
+                <div id="videoProgressText" class="text-[11px] font-semibold text-slate-600 text-center">Đang chuẩn bị...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AN VIỆT 360° CAPTURE -->
+    <section id="tab-360" class="tab-panel">
+      <div id="v360-container">
+        <div id="v360-flash"></div>
+        <div id="v360-shutterFrame"></div>
+        <div id="v360-toast">
+          <strong id="v360-toastTitle">Đã lưu ảnh góc nhìn</strong>
+          <small id="v360-toastSub">-</small>
+        </div>
+
+        <div id="v360-viewfinderWrapper">
+          <div id="v360-viewfinderBox">
+            <div id="v360-vfBadge">Khung 16:9</div>
+            <div class="v360-grid"></div>
+            <div class="v360-corner v360-tl"></div>
+            <div class="v360-corner v360-tr"></div>
+            <div class="v360-corner v360-bl"></div>
+            <div class="v360-corner v360-br"></div>
+          </div>
+        </div>
+
+        <div id="v360-dragOverlay">
+          <div class="v360-drag-badge">
+            <strong>Thả file ảnh 360 vào đây</strong>
+            <span>Tự động nhận diện độ phân giải gốc &amp; nạp tức thì</span>
+          </div>
+        </div>
+
+        <input type="file" id="v360-fileInput" accept="image/*" hidden />
+
+        <div id="v360-dropzone">
+          <div class="v360-drop-card">
+            <div class="v360-brand-tag">An Việt Production Tool</div>
+            <h1>An Việt - 360 Tool &amp; High-Res Capture</h1>
+            <p>Kéo thả file ảnh 360° (Equirectangular JPG, PNG, WEBP) vào bất kỳ đâu trên khung này hoặc chọn từ máy tính để xem và trích xuất góc nhìn sắc nét.</p>
+            <button type="button" class="v360-btn v360-btn-primary" id="v360-initialSelectBtn">
+              <span class="v360-spinner"></span>
+              <span class="v360-btn-label">Chọn file ảnh 360</span>
+            </button>
+            <div class="v360-drop-credit">Công cụ trình chiếu &amp; trích xuất góc nhìn 360° chất lượng gốc — Phát triển bởi An Việt</div>
+          </div>
+        </div>
+
+        <div id="v360-hudInfo" class="hidden">
+          <div>File gốc: <strong id="v360-origRes">-</strong></div>
+          <div>Góc nhìn: <strong id="v360-camAngles">Yaw 0° | Pitch 0° | FOV 75°</strong></div>
+        </div>
+
+        <div id="v360-brandHud" class="hidden">
+          <div class="v360-brand-hud-title">An Việt - 360 Tool &amp; High-Res Capture</div>
+          <div class="v360-brand-hud-sub">Công cụ trình chiếu &amp; trích xuất góc nhìn 360° chất lượng gốc — Phát triển bởi An Việt</div>
+        </div>
+
+        <div id="v360-toolbar" class="hidden">
+          <button type="button" class="v360-btn" id="v360-changeFileBtn">
+            <span class="v360-spinner"></span>
+            <span class="v360-btn-label">Đổi ảnh khác</span>
+          </button>
+          <div class="v360-divider"></div>
+          <select id="v360-ratioSelect" class="v360-select" title="Tỷ lệ khung hình xuất">
+            <option value="screen">Theo tỷ lệ màn hình</option>
+            <option value="16:9" selected>Khung 16:9 (Chuẩn ngang)</option>
+            <option value="4:3">Khung 4:3 (Kiến trúc)</option>
+            <option value="3:2">Khung 3:2 (Nhiếp ảnh)</option>
+            <option value="1:1">Khung 1:1 (Vuông)</option>
+            <option value="9:16">Khung 9:16 (Dọc Story)</option>
+          </select>
+          <select id="v360-qualitySelect" class="v360-select" title="Độ phân giải xuất ảnh">
+            <option value="native" selected>Chuẩn nét gốc (Tự động tính từ file)</option>
+            <option value="3840">4K UHD (3840px)</option>
+            <option value="5120">5K Ultra (5120px)</option>
+            <option value="7680">8K Master (Tối đa GPU)</option>
+          </select>
+          <button type="button" class="v360-btn v360-btn-primary" id="v360-captureBtn" title="Phím tắt: Space">
+            <span class="v360-spinner"></span>
+            <span class="v360-btn-label">Chụp &amp; Lưu Ảnh</span>
+          </button>
+          <div class="v360-divider"></div>
+          <button type="button" class="v360-btn" id="v360-fullscreenBtn" title="Mở toàn màn hình">
+            <svg id="v360-fsIcon" class="icon" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <span class="v360-btn-label">Toàn màn hình</span>
+          </button>
+        </div>
+
+        <canvas id="v360-viewer"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const appToast = document.getElementById('appToast');
+    const appToastTitle = document.getElementById('appToastTitle');
+    const appToastBody = document.getElementById('appToastBody');
+    let appToastTimer = null;
+
+    function notify(title, body = '') {
+      appToastTitle.textContent = title;
+      appToastBody.textContent = body;
+      appToast.classList.add('show');
+      clearTimeout(appToastTimer);
+      appToastTimer = setTimeout(() => appToast.classList.remove('show'), 4200);
+    }
+
+    function getActiveTabId() {
+      const active = document.querySelector('.tab-panel.active');
+      return active ? active.id : 'tab-image';
+    }
+
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.tab;
+        tabBtns.forEach(b => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+        tabPanels.forEach(p => p.classList.toggle('active', p.id === targetId));
+        if (targetId === 'tab-360' && typeof window.v360Resize === 'function') {
+          setTimeout(() => window.v360Resize(), 50);
+        }
+      });
+    });
+
+    // TAB 1: ĐỔI TÊN & RESIZE ẢNH
+    let dirHandle = null;
+    let sourceMode = 'dir';
+    let imageItems = [];
+
+    const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const processBtn = document.getElementById('processBtn');
+    const enableResize = document.getElementById('enableResize');
+    const maxSideInput = document.getElementById('maxSideInput');
+    const outputFormat = document.getElementById('outputFormat');
+    const renameMode = document.getElementById('renameMode');
+    const padFormat = document.getElementById('padFormat');
+    const startIndexInput = document.getElementById('startIndexInput');
+    const customPrefix = document.getElementById('customPrefix');
+    const customSuffix = document.getElementById('customSuffix');
+    const customSyntaxRow = document.getElementById('customSyntaxRow');
+    const numberConfigBox = document.getElementById('numberConfigBox');
+    const syntaxPreview = document.getElementById('syntaxPreview');
+    const saveModeRow = document.getElementById('saveModeRow');
+    const subfolderNameWrap = document.getElementById('subfolderNameWrap');
+    const subfolderNameInput = document.getElementById('subfolderNameInput');
+    const imgDropZone = document.getElementById('imgDropZone');
+    const imgFallbackInput = document.getElementById('imgFallbackInput');
+    const folderStatusBar = document.getElementById('folderStatusBar');
+    const folderInfo = document.getElementById('folderInfo');
+    const sortNameBtn = document.getElementById('sortNameBtn');
+    const imgContent = document.getElementById('imgContent');
+
+    function getSaveMode() {
+      const checked = document.querySelector('input[name="saveMode"]:checked');
+      return checked ? checked.value : 'overwrite';
+    }
+
+    document.querySelectorAll('input[name="saveMode"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        subfolderNameWrap.classList.toggle('hidden', getSaveMode() !== 'subfolder');
+        renderGrid();
+      });
+    });
+
+    function getTargetExt(originalExt) {
+      const fmt = outputFormat.value;
+      if (fmt === 'image/jpeg') return 'jpg';
+      if (fmt === 'image/webp') return 'webp';
+      if (fmt === 'image/png') return 'png';
+      return originalExt;
+    }
+
+    function getNewFilename(index, item) {
+      const ext = getTargetExt(item.ext);
+      const mode = renameMode.value;
+      if (mode === 'keep') return `${item.baseName}.${ext}`;
+      const pad = parseInt(padFormat.value, 10) || 2;
+      const start = parseInt(startIndexInput.value, 10) || 1;
+      const numStr = String(start + index).padStart(pad, '0');
+      if (mode === 'custom') return `${customPrefix.value || ''}${numStr}${customSuffix.value || ''}.${ext}`;
+      return `${numStr}.${ext}`;
+    }
+
+    function updateRenameUI() {
+      const mode = renameMode.value;
+      numberConfigBox.classList.toggle('hidden', mode === 'keep');
+      customSyntaxRow.classList.toggle('hidden', mode !== 'custom');
+      const pad = parseInt(padFormat.value, 10) || 2;
+      const start = parseInt(startIndexInput.value, 10) || 1;
+      const numStr = String(start).padStart(pad, '0');
+      syntaxPreview.textContent = `${customPrefix.value || ''}${numStr}${customSuffix.value || ''}.${getTargetExt('jpg')}`;
+    }
+
+    function getTargetDimensions(w, h) {
+      if (!enableResize.checked || !w || !h) return { w, h, resized: false };
+      const maxSide = parseInt(maxSideInput.value, 10) || 1500;
+      const largest = Math.max(w, h);
+      if (largest <= maxSide) return { w, h, resized: false };
+      const ratio = maxSide / largest;
+      return { w: Math.round(w * ratio), h: Math.round(h * ratio), resized: true };
+    }
+
+    function probeImageDimensions(url) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => resolve({ width: 0, height: 0 });
+        img.src = url;
+      });
+    }
+
+    pickFolderBtn.addEventListener('click', async () => {
+      if (!window.showDirectoryPicker) {
+        notify('Trình duyệt chưa hỗ trợ', 'Hãy dùng Chrome / Edge hoặc kéo thả ảnh trực tiếp vào khung bên dưới.');
+        return;
+      }
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        await loadImagesFromDir();
+      } catch (err) {
+        if (err.name !== 'AbortError') notify('Lỗi mở thư mục', err.message);
+      }
+    });
+
+    imgDropZone.addEventListener('click', () => imgFallbackInput.click());
+    imgDropZone.addEventListener('dragover', e => { e.preventDefault(); imgDropZone.classList.add('dragover'); });
+    imgDropZone.addEventListener('dragleave', () => imgDropZone.classList.remove('dragover'));
+    imgFallbackInput.addEventListener('change', async e => {
+      if (e.target.files.length) await loadImagesFromFileList(Array.from(e.target.files));
+      e.target.value = '';
+    });
+
+    async function extractFilesFromDataTransfer(dt) {
+      const files = [];
+      async function traverse(entry) {
+        if (entry.isFile) {
+          await new Promise(res => entry.file(f => { files.push(f); res(); }));
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const entries = await new Promise(res => reader.readEntries(res));
+          for (const child of entries) await traverse(child);
+        }
+      }
+      if (dt.items && dt.items.length) {
+        for (const item of Array.from(dt.items)) {
+          if (item.webkitGetAsEntry) {
+            const entry = item.webkitGetAsEntry();
+            if (entry) { await traverse(entry); continue; }
+          }
+          const f = item.getAsFile && item.getAsFile();
+          if (f) files.push(f);
+        }
+      } else if (dt.files) {
+        for (const f of Array.from(dt.files)) files.push(f);
+      }
+      return files;
+    }
+
+    async function loadImagesFromFileList(fileList) {
+      const imgFiles = fileList.filter(f => /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(f.name) || (f.type && f.type.startsWith('image/')));
+      if (!imgFiles.length) {
+        notify('Không có file ảnh hợp lệ', 'Vui lòng chọn JPG, PNG, WEBP, GIF hoặc AVIF.');
+        return;
+      }
+      sourceMode = 'drop';
+      dirHandle = null;
+      imageItems.forEach(item => URL.revokeObjectURL(item.url));
+      imageItems = [];
+      for (const file of imgFiles) {
+        const lastDot = file.name.lastIndexOf('.');
+        const baseName = lastDot > 0 ? file.name.slice(0, lastDot) : file.name;
+        const ext = lastDot > 0 ? file.name.slice(lastDot + 1).toLowerCase() : 'jpg';
+        const url = URL.createObjectURL(file);
+        const dims = await probeImageDimensions(url);
+        imageItems.push({ file, name: file.name, baseName, ext, url, width: dims.width, height: dims.height });
+      }
+      imageItems.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      renderGrid();
+      notify('Đã nạp ảnh', `Đã thêm ${imageItems.length} ảnh ở chế độ xuất ZIP.`);
+    }
+
+    async function loadImagesFromDir() {
+      sourceMode = 'dir';
+      imageItems.forEach(item => URL.revokeObjectURL(item.url));
+      imageItems = [];
+      for await (const entry of dirHandle.values()) {
+        if (entry.kind === 'file' && /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(entry.name)) {
+          const file = await entry.getFile();
+          const lastDot = entry.name.lastIndexOf('.');
+          const baseName = lastDot > 0 ? entry.name.slice(0, lastDot) : entry.name;
+          const ext = lastDot > 0 ? entry.name.slice(lastDot + 1).toLowerCase() : 'jpg';
+          const url = URL.createObjectURL(file);
+          const dims = await probeImageDimensions(url);
+          imageItems.push({ handle: entry, name: entry.name, baseName, ext, url, width: dims.width, height: dims.height });
+        }
+      }
+      imageItems.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      renderGrid();
+    }
+
+    function renderGrid() {
+      updateRenameUI();
+      if (imageItems.length === 0) {
+        folderStatusBar.classList.add('hidden');
+        processBtn.disabled = true;
+        imgContent.innerHTML = `<div class="glass-panel p-10 text-center text-sm font-bold text-slate-600">Thư mục này không có file ảnh nào.</div>`;
+        return;
+      }
+      folderStatusBar.classList.remove('hidden');
+      if (sourceMode === 'dir' && dirHandle) {
+        saveModeRow.classList.remove('hidden');
+        const isSub = getSaveMode() === 'subfolder';
+        folderInfo.textContent = isSub
+          ? `Thư mục: "${dirHandle.name}" — ${imageItems.length} ảnh (Lưu vào thư mục con riêng)`
+          : `Thư mục: "${dirHandle.name}" — ${imageItems.length} ảnh (Ghi đè trực tiếp)`;
+        processBtn.querySelector('span').textContent = 'Thực thi ngay';
+      } else {
+        saveModeRow.classList.add('hidden');
+        folderInfo.textContent = `Chế độ kéo thả — ${imageItems.length} ảnh (Xuất file ZIP)`;
+        processBtn.querySelector('span').textContent = 'Resize, Đổi tên & Tải ZIP';
+      }
+      processBtn.disabled = false;
+
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4';
+
+      imageItems.forEach((item, idx) => {
+        const newName = getNewFilename(idx, item);
+        const tDim = getTargetDimensions(item.width, item.height);
+        const dimLabel = tDim.resized
+          ? `${item.width}×${item.height} → ${tDim.w}×${tDim.h}`
+          : `${item.width}×${item.height} (Giữ nguyên)`;
+
+        const card = document.createElement('div');
+        card.className = 'img-card' + (idx === 0 ? ' cover' : '');
+        card.innerHTML = `
+          <div class="relative aspect-[16/10] bg-slate-100 overflow-hidden">
+            <img src="${item.url}" alt="${item.name}" class="w-full h-full object-cover" />
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-extrabold text-white ${idx === 0 ? 'bg-[#1e2a78]' : 'bg-slate-800/85'}">
+              ${idx === 0 ? `${newName} • Đại diện` : newName}
+            </span>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white bg-slate-900/75">
+              ${dimLabel}
+            </span>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="text-[11px] font-medium text-slate-500 truncate" title="${item.name}">Gốc: ${item.name}</div>
+            <div class="flex gap-1.5">
+              <button class="flex-1 h-7 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40" onclick="moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>← Lên</button>
+              <button class="flex-1 h-7 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40" onclick="setAsCover(${idx})" ${idx === 0 ? 'disabled' : ''}>Đặt số 1</button>
+              <button class="flex-1 h-7 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40" onclick="moveItem(${idx}, 1)" ${idx === imageItems.length - 1 ? 'disabled' : ''}>Xuống →</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      imgContent.innerHTML = '';
+      imgContent.appendChild(grid);
+    }
+
+    window.moveItem = (idx, dir) => {
+      const target = idx + dir;
+      if (target < 0 || target >= imageItems.length) return;
+      [imageItems[idx], imageItems[target]] = [imageItems[target], imageItems[idx]];
+      renderGrid();
+    };
+    window.setAsCover = (idx) => {
+      if (idx === 0) return;
+      const [picked] = imageItems.splice(idx, 1);
+      imageItems.unshift(picked);
+      renderGrid();
+    };
+
+    [enableResize, maxSideInput, outputFormat, renameMode, padFormat, startIndexInput, customPrefix, customSuffix].forEach(el => {
+      el.addEventListener('input', renderGrid);
+      el.addEventListener('change', renderGrid);
+    });
+    sortNameBtn.addEventListener('click', () => {
+      imageItems.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      renderGrid();
+    });
+
+    async function processImageToBlob(item) {
+      const file = item.file ? item.file : await item.handle.getFile();
+      const targetDim = getTargetDimensions(item.width, item.height);
+      const targetExt = getTargetExt(item.ext);
+      if (!targetDim.resized && outputFormat.value === 'keep') return file;
+
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = targetDim.w;
+          canvas.height = targetDim.h;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetDim.w, targetDim.h);
+
+          let mimeType = file.type;
+          if (outputFormat.value !== 'keep') mimeType = outputFormat.value;
+          else if (targetExt === 'jpg' || targetExt === 'jpeg') mimeType = 'image/jpeg';
+          else if (targetExt === 'png') mimeType = 'image/png';
+          else if (targetExt === 'webp') mimeType = 'image/webp';
+
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error('Không thể xuất ảnh từ Canvas')), mimeType, 0.88);
+        };
+        img.onerror = reject;
+        img.src = item.url;
+      });
+    }
+
+    processBtn.addEventListener('click', async () => {
+      if (imageItems.length === 0) return;
+      if (sourceMode === 'dir' && !dirHandle) return;
+      processBtn.disabled = true;
+      const labelSpan = processBtn.querySelector('span');
+
+      try {
+        if (sourceMode === 'drop') {
+          const zip = new JSZip();
+          for (let i = 0; i < imageItems.length; i++) {
+            labelSpan.textContent = `Đang nén ${i + 1}/${imageItems.length}...`;
+            const item = imageItems[i];
+            const blob = await processImageToBlob(item);
+            zip.file(getNewFilename(i, item), blob);
+          }
+          labelSpan.textContent = 'Đang tạo file ZIP...';
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(zipBlob, `avh-images-${Date.now()}.zip`);
+          notify('Hoàn tất xuất file ZIP', `Đã đóng gói ${imageItems.length} ảnh thành công.`);
+          return;
+        }
+
+        const saveMode = getSaveMode();
+        if (saveMode === 'subfolder') {
+          const folderName = (subfolderNameInput.value || '').trim().replace(/[\\/:*?"<>|]/g, '-') || 'avh-output';
+          const outDirHandle = await dirHandle.getDirectoryHandle(folderName, { create: true });
+          for (let i = 0; i < imageItems.length; i++) {
+            labelSpan.textContent = `Đang lưu ${i + 1}/${imageItems.length}...`;
+            const item = imageItems[i];
+            const blob = await processImageToBlob(item);
+            const outHandle = await outDirHandle.getFileHandle(getNewFilename(i, item), { create: true });
+            const writable = await outHandle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+          }
+          notify('Hoàn tất tạo thư mục riêng', `Đã lưu ${imageItems.length} ảnh vào "${dirHandle.name}/${folderName}". Ảnh gốc được giữ nguyên.`);
+          return;
+        }
+
+        const tempPrefix = `__tmp_${Date.now()}_`;
+        const processedFiles = [];
+        for (let i = 0; i < imageItems.length; i++) {
+          labelSpan.textContent = `Đang xử lý ${i + 1}/${imageItems.length}...`;
+          const item = imageItems[i];
+          const blob = await processImageToBlob(item);
+          const finalName = getNewFilename(i, item);
+          const tempHandle = await dirHandle.getFileHandle(`${tempPrefix}${finalName}`, { create: true });
+          const writable = await tempHandle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          processedFiles.push({ tempHandle, finalName, oldName: item.name });
+        }
+
+        labelSpan.textContent = 'Đang dọn file cũ...';
+        for (const item of imageItems) await dirHandle.removeEntry(item.name);
+        for (const pf of processedFiles) await pf.tempHandle.move(pf.finalName);
+
+        notify('Hoàn tất xử lý ảnh', `Đã xử lý thành công ${processedFiles.length} ảnh trong thư mục "${dirHandle.name}".`);
+        await loadImagesFromDir();
+      } catch (err) {
+        console.error(err);
+        notify('Có lỗi xảy ra', err.message);
+      } finally {
+        processBtn.disabled = false;
+        renderGrid();
+      }
+    });
+
+    // GLOBAL DRAG-AND-DROP (Tabs 1, 2, 3)
+    const dragOverlayTitle = document.getElementById('dragOverlayTitle');
+    const dragOverlaySub = document.getElementById('dragOverlaySub');
+    let globalDragCounter = 0;
+
+    function updateDragOverlayCopy(tabId) {
+      if (tabId === 'tab-image') {
+        dragOverlayTitle.textContent = 'Thả ảnh vào đây để Resize & Đổi tên';
+        dragOverlaySub.textContent = 'Hỗ trợ kéo nhiều ảnh (JPG, PNG, WEBP, GIF, AVIF) hoặc kéo cả thư mục';
+      } else if (tabId === 'tab-font') {
+        dragOverlayTitle.textContent = 'Thả file Font vào đây';
+        dragOverlaySub.textContent = 'Hỗ trợ định dạng .TTF, .OTF, .WOFF, .WOFF2 để chuyển đổi & kiểm tra Việt hóa';
+      } else if (tabId === 'tab-video') {
+        dragOverlayTitle.textContent = 'Thả file Video vào đây';
+        dragOverlaySub.textContent = 'Hỗ trợ .MP4, .WEBM, .MOV, .MKV, .AVI để chuyển đổi video hoặc tách âm thanh';
+      }
+    }
+
+    window.addEventListener('dragenter', (e) => {
+      const tabId = getActiveTabId();
+      if (tabId === 'tab-360') return;
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+      e.preventDefault();
+      globalDragCounter++;
+      updateDragOverlayCopy(tabId);
+      document.body.classList.add('global-dragging');
+    });
+
+    window.addEventListener('dragover', (e) => {
+      if (getActiveTabId() === 'tab-360') return;
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('dragleave', (e) => {
+      if (getActiveTabId() === 'tab-360') return;
+      globalDragCounter--;
+      if (globalDragCounter <= 0) {
+        globalDragCounter = 0;
+        document.body.classList.remove('global-dragging');
+      }
+    });
+
+    window.addEventListener('drop', async (e) => {
+      const tabId = getActiveTabId();
+      if (tabId === 'tab-360') return;
+      e.preventDefault();
+      globalDragCounter = 0;
+      document.body.classList.remove('global-dragging');
+      document.querySelectorAll('.drop-zone.dragover').forEach(z => z.classList.remove('dragover'));
+      if (!e.dataTransfer) return;
+      if (tabId === 'tab-image') {
+        const files = await extractFilesFromDataTransfer(e.dataTransfer);
+        if (files.length) await loadImagesFromFileList(files);
+      } else if (tabId === 'tab-font' && e.dataTransfer.files?.length) {
+        await handleFontFile(e.dataTransfer.files[0]);
+      } else if (tabId === 'tab-video' && e.dataTransfer.files?.length) {
+        handleVideoFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // TAB 2: CHUYỂN ĐỔI FONT & VIỆT HÓA
+    const VN_CHARS = (
+      'ăâđêôơưĂÂĐÊÔƠƯ' +
+      'àáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ' +
+      'ÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ'
+    ).split('');
+
+    const VN_BASE_MAP = {
+      'ă':['a','˘'], 'â':['a','^'], 'đ':['d','-'], 'ê':['e','^'], 'ô':['o','^'], 'ơ':['o','+'], 'ư':['u','+'],
+      'Ă':['A','˘'], 'Â':['A','^'], 'Đ':['D','-'], 'Ê':['E','^'], 'Ô':['O','^'], 'Ơ':['O','+'], 'Ư':['U','+'],
+      'à':['a','`'], 'á':['a','´'], 'ả':['a','?'], 'ã':['a','~'], 'ạ':['a','.'],
+      'ằ':['a','˘`'], 'ắ':['a','˘´'], 'ẳ':['a','˘?'], 'ẵ':['a','˘~'], 'ặ':['a','˘.'],
+      'ầ':['a','^`'], 'ấ':['a','^´'], 'ẩ':['a','^?'], 'ẫ':['a','^~'], 'ậ':['a','^.'],
+      'è':['e','`'], 'é':['e','´'], 'ẻ':['e','?'], 'ẽ':['e','~'], 'ẹ':['e','.'],
+      'ề':['e','^`'], 'ế':['e','^´'], 'ể':['e','^?'], 'ễ':['e','^~'], 'ệ':['e','^.'],
+      'ì':['i','`'], 'í':['i','´'], 'ỉ':['i','?'], 'ĩ':['i','~'], 'ị':['i','.'],
+      'ò':['o','`'], 'ó':['o','´'], 'ỏ':['o','?'], 'õ':['o','~'], 'ọ':['o','.'],
+      'ồ':['o','^`'], 'ố':['o','^´'], 'ổ':['o','^?'], 'ỗ':['o','^~'], 'ộ':['o','^.'],
+      'ờ':['o','+`'], 'ớ':['o','+´'], 'ở':['o','+?'], 'ỡ':['o','+~'], 'ợ':['o','+.'],
+      'ù':['u','`'], 'ú':['u','´'], 'ủ':['u','?'], 'ũ':['u','~'], 'ụ':['u','.'],
+      'ừ':['u','+`'], 'ứ':['u','+´'], 'ử':['u','+?'], 'ữ':['u','+~'], 'ự':['u','+.'],
+      'ỳ':['y','`'], 'ý':['y','´'], 'ỷ':['y','?'], 'ỹ':['y','~'], 'ỵ':['y','.'],
+      'À':['A','`'], 'Á':['A','´'], 'Ả':['A','?'], 'Ã':['A','~'], 'Ạ':['A','.'],
+      'Ằ':['A','˘`'], 'Ắ':['A','˘´'], 'Ẳ':['A','˘?'], 'Ẵ':['A','˘~'], 'Ặ':['A','˘.'],
+      'Ầ':['A','^`'], 'Ấ':['A','^´'], 'Ẩ':['A','^?'], 'Ẫ':['A','^~'], 'Ậ':['A','^.'],
+      'È':['E','`'], 'É':['E','´'], 'Ẻ':['E','?'], 'Ẽ':['E','~'], 'Ẹ':['E','.'],
+      'Ề':['E','^`'], 'Ế':['E','^´'], 'Ể':['E','^?'], 'Ễ':['E','^~'], 'Ệ':['E','^.'],
+      'Ì':['I','`'], 'Í':['I','´'], 'Ỉ':['I','?'], 'Ĩ':['I','~'], 'Ị':['I','.'],
+      'Ò':['O','`'], 'Ó':['O','´'], 'Ỏ':['O','?'], 'Õ':['O','~'], 'Ọ':['O','.'],
+      'Ồ':['O','^`'], 'Ố':['O','^´'], 'Ổ':['O','^?'], 'Ỗ':['O','^~'], 'Ộ':['O','^.'],
+      'Ờ':['O','+`'], 'Ớ':['O','+´'], 'Ở':['O','+?'], 'Ỡ':['O','+~'], 'Ợ':['O','+.'],
+      'Ù':['U','`'], 'Ú':['U','´'], 'Ủ':['U','?'], 'Ũ':['U','~'], 'Ụ':['U','.'],
+      'Ừ':['U','+`'], 'Ứ':['U','+´'], 'Ử':['U','+?'], 'Ữ':['U','+~'], 'Ự':['U','+.'],
+      'Ỳ':['Y','`'], 'Ý':['Y','´'], 'Ỷ':['Y','?'], 'Ỹ':['Y','~'], 'Ỵ':['Y','.']
+    };
+
+    let loadedFont = null;
+    let loadedFontName = 'font';
+    let loadedFontBuffer = null;
+    const manualVnOverrides = {};
+    let autoComposedSet = new Set();
+    const vnUndoStack = [];
+    const MAX_VN_UNDO = 30;
+
+    const fontFileInput = document.getElementById('fontFileInput');
+    const fontDropZone = document.getElementById('fontDropZone');
+    const fontInfoBox = document.getElementById('fontInfoBox');
+    const fontConvertBox = document.getElementById('fontConvertBox');
+    const fontPreviewText = document.getElementById('fontPreviewText');
+    const fontSizeSlider = document.getElementById('fontSizeSlider');
+    const fontSizeVal = document.getElementById('fontSizeVal');
+    const vnGlyphGrid = document.getElementById('vnGlyphGrid');
+    const vnMissingBadge = document.getElementById('vnMissingBadge');
+    const specialGlyphsSection = document.getElementById('specialGlyphsSection');
+    const specialGlyphsBadge = document.getElementById('specialGlyphsBadge');
+    const specialGlyphGrid = document.getElementById('specialGlyphGrid');
+
+    const manualVnToggleBtn = document.getElementById('manualVnToggleBtn');
+    const manualVnPanel = document.getElementById('manualVnPanel');
+    const manualVnCharSelect = document.getElementById('manualVnCharSelect');
+    const manualVnStatus = document.getElementById('manualVnStatus');
+    const vnEditorCanvas = document.getElementById('vnEditorCanvas');
+    const vnOffsetX = document.getElementById('vnOffsetX');
+    const vnOffsetY = document.getElementById('vnOffsetY');
+    const vnScale = document.getElementById('vnScale');
+    const vnOffsetXVal = document.getElementById('vnOffsetXVal');
+    const vnOffsetYVal = document.getElementById('vnOffsetYVal');
+    const vnScaleVal = document.getElementById('vnScaleVal');
+    const vnMark2Controls = document.getElementById('vnMark2Controls');
+    const vnOffsetX2 = document.getElementById('vnOffsetX2');
+    const vnOffsetY2 = document.getElementById('vnOffsetY2');
+    const vnScale2 = document.getElementById('vnScale2');
+    const vnOffsetX2Val = document.getElementById('vnOffsetX2Val');
+    const vnOffsetY2Val = document.getElementById('vnOffsetY2Val');
+    const vnScale2Val = document.getElementById('vnScale2Val');
+
+    Object.keys(VN_BASE_MAP).forEach(ch => {
+      const opt = document.createElement('option');
+      opt.value = ch;
+      opt.textContent = `${ch}  (gốc: ${VN_BASE_MAP[ch][0]} + ${VN_BASE_MAP[ch][1]})`;
+      manualVnCharSelect.appendChild(opt);
+    });
+
+    function pushVnUndoState(label = '') {
+      vnUndoStack.push({
+        label,
+        overrides: JSON.parse(JSON.stringify(manualVnOverrides)),
+        autoComposed: Array.from(autoComposedSet)
+      });
+      if (vnUndoStack.length > MAX_VN_UNDO) vnUndoStack.shift();
+      const undoBtn = document.getElementById('manualVnUndoBtn');
+      if (undoBtn) undoBtn.disabled = vnUndoStack.length === 0;
+    }
+
+    function undoLastVnChange() {
+      if (!vnUndoStack.length) {
+        notify('Không có thao tác để hoàn tác', 'Lịch sử chỉnh sửa hiện đang trống.');
+        return;
+      }
+      const prev = vnUndoStack.pop();
+      Object.keys(manualVnOverrides).forEach(k => delete manualVnOverrides[k]);
+      Object.entries(prev.overrides).forEach(([k, v]) => { manualVnOverrides[k] = v; });
+      autoComposedSet = new Set(prev.autoComposed);
+      const undoBtn = document.getElementById('manualVnUndoBtn');
+      if (undoBtn) undoBtn.disabled = vnUndoStack.length === 0;
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+      loadManualSlidersForChar();
+      renderVnGlyphGrid();
+      notify('Đã hoàn tác (Ctrl+Z)', prev.label ? `Đã quay lại trước: ${prev.label}` : 'Đã khôi phục trạng thái chỉnh sửa trước đó.');
+    }
+
+    function splitPathContours(cmds) {
+      const contours = [];
+      let cur = [];
+      for (const c of cmds) {
+        if (c.type === 'M' && cur.length) { contours.push(cur); cur = []; }
+        cur.push({ ...c });
+        if (c.type === 'Z') { contours.push(cur); cur = []; }
+      }
+      if (cur.length) contours.push(cur);
+      return contours;
+    }
+
+    function calcSignedArea(contour) {
+      let area = 0, px = 0, py = 0;
+      for (const c of contour) {
+        if (c.type === 'M') { px = c.x; py = c.y; }
+        else if (c.x !== undefined && c.y !== undefined) {
+          area += (px * c.y - c.x * py);
+          px = c.x; py = c.y;
+        }
+      }
+      return area / 2;
+    }
+
+    function reversePathContour(contour) {
+      const pts = contour.filter(c => c.x !== undefined && c.y !== undefined);
+      if (pts.length < 3) return contour;
+      const out = [{ type: 'M', x: pts[pts.length - 1].x, y: pts[pts.length - 1].y }];
+      for (let i = pts.length - 2; i >= 0; i--) {
+        out.push({ type: 'L', x: pts[i].x, y: pts[i].y });
+      }
+      out.push({ type: 'Z' });
+      return out;
+    }
+
+    function normalizeMarkWinding(markCmds, baseCmds) {
+      const bContours = splitPathContours(baseCmds);
+      if (!bContours.length) return markCmds;
+      let refArea = 0;
+      for (const bc of bContours) {
+        const a = calcSignedArea(bc);
+        if (Math.abs(a) > Math.abs(refArea)) refArea = a;
+      }
+      if (refArea === 0) return markCmds;
+      return splitPathContours(markCmds).flatMap(mc => {
+        const a = calcSignedArea(mc);
+        return (a !== 0 && (a > 0) !== (refArea > 0)) ? reversePathContour(mc) : mc;
+      });
+    }
+
+    function renderVnGlyphGrid() {
+      if (!loadedFont) return;
+      let present = 0;
+      vnGlyphGrid.innerHTML = '';
+      VN_CHARS.forEach(ch => {
+        const g = loadedFont.charToGlyph(ch);
+        const isComposed = autoComposedSet.has(ch) || !!manualVnOverrides[ch];
+        const hasNative = g && g.index > 0;
+        const has = hasNative || isComposed;
+        if (has) present++;
+
+        const span = document.createElement('button');
+        span.type = 'button';
+        if (isComposed) {
+          span.className = 'glyph-pill glyph-vn';
+          span.title = `Đã Việt hóa: ${ch} (Bấm để chỉnh sửa)`;
+        } else if (hasNative) {
+          span.className = 'glyph-pill glyph-ok';
+          span.title = `Có sẵn trong font gốc: ${ch} (Bấm để chỉnh sửa)`;
+        } else {
+          span.className = 'glyph-pill glyph-miss';
+          span.title = `Chưa có: ${ch} (Bấm để thêm & chỉnh thủ công)`;
+        }
+        span.textContent = ch;
+        span.addEventListener('click', () => {
+          manualVnPanel.classList.remove('hidden');
+          manualVnCharSelect.value = ch;
+          loadManualSlidersForChar();
+          manualVnPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        vnGlyphGrid.appendChild(span);
+      });
+      const pct = Math.round((present / VN_CHARS.length) * 100);
+      document.getElementById('fiGlyphs').textContent = loadedFont.numGlyphs;
+      document.getElementById('fiVnCoverage').textContent = `${present}/${VN_CHARS.length} (${pct}%)`;
+      vnMissingBadge.textContent = pct === 100 ? 'Đầy đủ tiếng Việt (100%)' : `Thiếu ${VN_CHARS.length - present} ký tự`;
+    }
+
+    function renderSpecialGlyphGrid() {
+      if (!loadedFont || !specialGlyphsSection || !specialGlyphGrid) {
+        if (specialGlyphsSection) specialGlyphsSection.classList.add('hidden');
+        return;
+      }
+      specialGlyphGrid.innerHTML = '';
+      const vnSet = new Set(VN_CHARS);
+      const specials = [];
+      for (let i = 1; i < loadedFont.glyphs.length; i++) {
+        const g = loadedFont.glyphs.get(i);
+        if (!g || !g.path || !g.path.commands || g.path.commands.length === 0) continue;
+        const name = g.name || '';
+        const uni = g.unicode;
+        const ch = (uni !== undefined && uni >= 32) ? String.fromCodePoint(uni) : '';
+        const isAscii = uni !== undefined && uni >= 32 && uni <= 126;
+        const isVn = ch && vnSet.has(ch);
+        const isAltName = /[._]|swash|alt|ss\d+|liga|fina|init|medi|calt|dlig/i.test(name);
+        const isPUA = uni !== undefined && uni >= 0xE000 && uni <= 0xF8FF;
+        if ((!isAscii && !isVn) || isAltName || isPUA || uni === undefined) {
+          specials.push({ glyph: g, name, uni, ch });
+        }
+      }
+      if (specials.length === 0) {
+        specialGlyphsSection.classList.add('hidden');
+        return;
+      }
+      specialGlyphsSection.classList.remove('hidden');
+      specialGlyphsBadge.textContent = `${specials.length} biến thể / đặc biệt`;
+      const limit = Math.min(specials.length, 160);
+      for (let i = 0; i < limit; i++) {
+        const item = specials[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-11 h-11 rounded-xl bg-white/85 border border-slate-200/80 hover:border-[#1e2a78] hover:shadow-sm flex items-center justify-center p-1 cursor-pointer';
+        btn.title = item.name ? `Glyph: ${item.name}` : 'Glyph đặc biệt';
+        const c = document.createElement('canvas');
+        c.width = 44; c.height = 44;
+        const ctx = c.getContext('2d');
+        try {
+          const bbox = item.glyph.getBoundingBox();
+          const gw = Math.max(1, bbox.x2 - bbox.x1);
+          const gh = Math.max(1, bbox.y2 - bbox.y1);
+          const sc = Math.min(32 / gw, 32 / gh);
+          ctx.save();
+          ctx.translate((44 - gw * sc) / 2 - bbox.x1 * sc, (44 + gh * sc) / 2 + bbox.y1 * sc);
+          ctx.scale(sc, -sc);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          item.glyph.path.commands.forEach(cmd => {
+            if (cmd.type === 'M') ctx.moveTo(cmd.x, cmd.y);
+            else if (cmd.type === 'L') ctx.lineTo(cmd.x, cmd.y);
+            else if (cmd.type === 'Q') ctx.quadraticCurveTo(cmd.x1, cmd.y1, cmd.x, cmd.y);
+            else if (cmd.type === 'C') ctx.bezierCurveTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.x, cmd.y);
+            else if (cmd.type === 'Z') ctx.closePath();
+          });
+          ctx.fill();
+          ctx.restore();
+        } catch (_) {}
+        btn.appendChild(c);
+        btn.addEventListener('click', () => {
+          if (item.ch) {
+            fontPreviewText.value += item.ch;
+            notify('Đã chèn ký tự đặc biệt', `Đã thêm "${item.name || item.ch}" vào khung xem trước.`);
+          } else {
+            notify('Glyph biến thể (OpenType)', `Tên glyph: ${item.name || 'Không tên'} — được giữ nguyên 100% trong file font xuất ra.`);
+          }
+        });
+        specialGlyphGrid.appendChild(btn);
+      }
+    }
+
+    function getFontMarkCommands(font, markChar, targetX, targetY, scaleMul, bbox, upm, flipX = false) {
+      if (!font) return null;
+      const candidates = {
+        '~': ['\u02DC', '~', '\u0303'],
+        '`': ['\u0060', '\u02CB', '\u0300'],
+        '´': ['\u00B4', '\u02CA', '\u0301'],
+        '^': ['\u02C6', '^', '\u0302'],
+        '˘': ['\u02D8', '\u0306'],
+        '.': ['\u002E'],
+        '-': ['\u002D', '\u2013'],
+        '?': ['\u0309', '?'],
+        '+': ['\u031B', ',']
+      };
+      const list = candidates[markChar] || [];
+      let glyph = null, usedChar = '', doFlipX = flipX;
+      for (const ch of list) {
+        const g = font.charToGlyph(ch);
+        if (g && g.index > 0 && g.path && g.path.commands.length > 0) {
+          glyph = g; usedChar = ch; break;
+        }
+      }
+      if (!glyph && markChar === '´') {
+        for (const ch of candidates['`']) {
+          const g = font.charToGlyph(ch);
+          if (g && g.index > 0 && g.path && g.path.commands.length > 0) {
+            glyph = g; usedChar = ch; doFlipX = true; break;
+          }
+        }
+      }
+      if (!glyph) return null;
+
+      let commands = glyph.path.commands;
+      if (usedChar === '?') {
+        const contours = splitPathContours(commands);
+        if (contours.length > 1) {
+          const stats = contours.map(ct => {
+            let minY = Infinity, maxY = -Infinity;
+            ct.forEach(pt => { if (pt.y !== undefined) { if (pt.y < minY) minY = pt.y; if (pt.y > maxY) maxY = pt.y; } });
+            return { ct, midY: (minY + maxY) / 2 };
+          });
+          stats.sort((a, b) => b.midY - a.midY);
+          commands = stats.slice(0, -1).flatMap(st => st.ct);
+        }
+      }
+
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      commands.forEach(c => {
+        if (c.x !== undefined) { if (c.x < x1) x1 = c.x; if (c.x > x2) x2 = c.x; }
+        if (c.y !== undefined) { if (c.y < y1) y1 = c.y; if (c.y > y2) y2 = c.y; }
+      });
+      const gW = x2 - x1, gH = y2 - y1;
+      if (!isFinite(gW) || gW <= 0 || gH <= 0) return null;
+
+      const gCx = (x1 + x2) / 2, gBaseY = y1;
+      const defaultCx = (bbox.x1 + bbox.x2) / 2;
+      const defaultTopY = bbox.y2 + Math.round(upm * 0.08);
+      const offsetX = targetX - defaultCx;
+      const offsetY = targetY - defaultTopY;
+
+      const finalY = (markChar === '.')
+        ? (bbox.y1 - Math.round(upm * 0.14) + offsetY)
+        : (markChar === '-' ? ((bbox.y1 + bbox.y2) * 0.56 + offsetY) : (markChar === '+' ? (bbox.y2 - gH * 0.25 + offsetY) : targetY));
+      const finalX = (markChar === '+') ? (bbox.x2 + gW * 0.12 + offsetX) : targetX;
+
+      let baseScale = 1;
+      if (markChar === '.') baseScale = 0.85;
+      else if (usedChar === '?') baseScale = 0.42;
+      else if (usedChar === ',') baseScale = 0.72;
+      const s = baseScale * scaleMul;
+
+      const tx = (x) => finalX + (doFlipX ? -(x - gCx) : (x - gCx)) * s;
+      const ty = (y) => finalY + (y - gBaseY) * s;
+
+      return commands.map(c => {
+        const nc = { type: c.type };
+        if (c.x !== undefined) nc.x = tx(c.x);
+        if (c.y !== undefined) nc.y = ty(c.y);
+        if (c.x1 !== undefined) nc.x1 = tx(c.x1);
+        if (c.y1 !== undefined) nc.y1 = ty(c.y1);
+        if (c.x2 !== undefined) nc.x2 = tx(c.x2);
+        if (c.y2 !== undefined) nc.y2 = ty(c.y2);
+        return nc;
+      });
+    }
+
+    function drawSingleMark(p, m, x, y, ss, bbox, upm, scaleMul = 1) {
+      const reused = getFontMarkCommands(loadedFont, m, x, y, scaleMul, bbox, upm);
+      if (reused && reused.length > 0) {
+        reused.forEach(c => p.commands.push(c));
+        return;
+      }
+      if (m === '`') {
+        p.moveTo(x - ss, y + ss * 1.1); p.lineTo(x + ss * 0.1, y); p.lineTo(x + ss * 0.55, y + ss * 0.35); p.lineTo(x - ss * 0.55, y + ss * 1.45); p.close();
+      } else if (m === '´') {
+        p.moveTo(x + ss, y + ss * 1.1); p.lineTo(x - ss * 0.1, y); p.lineTo(x - ss * 0.55, y + ss * 0.35); p.lineTo(x + ss * 0.55, y + ss * 1.45); p.close();
+      } else if (m === '^') {
+        p.moveTo(x - ss * 1.2, y); p.lineTo(x, y + ss * 1.1); p.lineTo(x + ss * 1.2, y); p.lineTo(x + ss * 0.78, y - ss * 0.28); p.lineTo(x, y + ss * 0.52); p.lineTo(x - ss * 0.78, y - ss * 0.28); p.close();
+      } else if (m === '˘') {
+        p.moveTo(x - ss * 1.1, y + ss * 0.9); p.lineTo(x - ss * 0.7, y + ss * 0.9); p.lineTo(x, y + ss * 0.22); p.lineTo(x + ss * 0.7, y + ss * 0.9); p.lineTo(x + ss * 1.1, y + ss * 0.9); p.lineTo(x, y - ss * 0.12); p.close();
+      } else if (m === '~') {
+        p.moveTo(x - ss * 1.25, y + ss * 0.2); p.lineTo(x - ss * 0.55, y + ss * 0.95); p.lineTo(x + ss * 0.55, y + ss * 0.45); p.lineTo(x + ss * 1.25, y + ss * 1.0); p.lineTo(x + ss * 1.25, y + ss * 0.55); p.lineTo(x + ss * 0.55, y); p.lineTo(x - ss * 0.55, y + ss * 0.5); p.lineTo(x - ss * 1.25, y - ss * 0.2); p.close();
+      } else if (m === '?') {
+        p.moveTo(x - ss * 0.35, y + ss * 1.05); p.lineTo(x + ss * 0.45, y + ss * 1.25); p.lineTo(x + ss * 0.65, y + ss * 0.65); p.lineTo(x + ss * 0.15, y + ss * 0.2); p.lineTo(x - ss * 0.2, y + ss * 0.2); p.lineTo(x + ss * 0.2, y + ss * 0.65); p.lineTo(x - ss * 0.35, y + ss * 0.72); p.close();
+      } else if (m === '.') {
+        const by = bbox.y1 - Math.round(upm * 0.09);
+        p.moveTo(x - ss * 0.45, by); p.lineTo(x + ss * 0.45, by); p.lineTo(x + ss * 0.45, by - ss * 0.85); p.lineTo(x - ss * 0.45, by - ss * 0.85); p.close();
+      } else if (m === '-') {
+        const my = (bbox.y1 + bbox.y2) * 0.62;
+        p.moveTo(x - ss * 1.5, my); p.lineTo(x + ss * 1.5, my); p.lineTo(x + ss * 1.5, my + ss * 0.48); p.lineTo(x - ss * 1.5, my + ss * 0.48); p.close();
+      } else if (m === '+') {
+        const hx = bbox.x2 + ss * 0.15, hy = bbox.y2 - ss * 0.15;
+        p.moveTo(hx, hy - ss * 0.45); p.lineTo(hx + ss * 0.72, hy + ss * 0.25); p.lineTo(hx + ss * 0.42, hy + ss * 0.55); p.lineTo(hx - ss * 0.15, hy - ss * 0.12); p.close();
+      }
+    }
+
+    function buildMarkPath(markChar, cx, topY, s, bbox, upm, dx = 0, dy = 0, scale = 1, dx2 = 0, dy2 = 0, scale2 = 1) {
+      const p = new opentype.Path();
+      if (markChar.length === 2) {
+        const m1 = markChar[0], m2 = markChar[1];
+        drawSingleMark(p, m1, cx + dx, topY + dy, s * scale, bbox, upm, scale);
+        const baseX2 = cx;
+        const baseY2 = (m2 === '.') ? topY : topY + s * (m1 === '+' ? 0.15 : 2.1);
+        drawSingleMark(p, m2, baseX2 + dx2, baseY2 + dy2, s * 0.88 * scale2, bbox, upm, scale2 * 0.88);
+      } else {
+        drawSingleMark(p, markChar, cx + dx, topY + dy, s * scale, bbox, upm, scale);
+      }
+      return p;
+    }
+
+    function rebuildVnFont({ download = false } = {}) {
+      if (!loadedFont) {
+        notify('Không thể xuất Việt hóa', 'Font đang ở chế độ tương thích (WOFF2/bảng nâng cao). Hãy dùng file .TTF, .OTF hoặc .WOFF để chỉnh sửa vector.');
+        return null;
+      }
+      if (!download) pushVnUndoState('tự động ghép dấu');
+      let added = 0;
+      const glyphs = [];
+      for (let i = 0; i < loadedFont.glyphs.length; i++) glyphs.push(loadedFont.glyphs.get(i));
+      let firstMissingChar = null;
+
+      Object.entries(VN_BASE_MAP).forEach(([vnChar, [baseChar, markChar]]) => {
+        const override = manualVnOverrides[vnChar];
+        const existing = loadedFont.charToGlyph(vnChar);
+        const isMissing = !existing || existing.index === 0;
+        if (!isMissing && !override && !autoComposedSet.has(vnChar)) return;
+        if (!firstMissingChar && isMissing) firstMissingChar = vnChar;
+
+        const baseGlyph = loadedFont.charToGlyph(baseChar);
+        if (!baseGlyph || baseGlyph.index === 0) return;
+
+        const newPath = new opentype.Path();
+        baseGlyph.path.commands.forEach(c => newPath.commands.push({ ...c }));
+        const bbox = baseGlyph.getBoundingBox();
+        const cx = (bbox.x1 + bbox.x2) / 2;
+        const topY = bbox.y2 + Math.round(loadedFont.unitsPerEm * 0.08);
+        const s = Math.round(loadedFont.unitsPerEm * 0.055);
+        const ov = override || {};
+        const markPath = buildMarkPath(markChar, cx, topY, s, bbox, loadedFont.unitsPerEm, ov.dx || 0, ov.dy || 0, ov.scale || 1, ov.dx2 || 0, ov.dy2 || 0, ov.scale2 || 1);
+        const safeMarkCmds = normalizeMarkWinding(markPath.commands, baseGlyph.path.commands);
+        safeMarkCmds.forEach(c => newPath.commands.push({ ...c }));
+
+        const newGlyph = new opentype.Glyph({
+          name: 'uni' + vnChar.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'),
+          unicode: vnChar.charCodeAt(0),
+          advanceWidth: baseGlyph.advanceWidth,
+          path: newPath
+        });
+
+        if (!isMissing) glyphs[existing.index] = newGlyph;
+        else { glyphs.push(newGlyph); autoComposedSet.add(vnChar); }
+        added++;
+      });
+
+      const newFont = new opentype.Font({
+        familyName: 'RHINO-' + (loadedFont.names.fontFamily?.en || loadedFontName).replace(/(\sVN|\+AVH)$/, '').replace(/^RHINO-/, ''),
+        styleName: loadedFont.names.fontSubfamily?.en || 'Regular',
+        unitsPerEm: loadedFont.unitsPerEm,
+        ascender: loadedFont.ascender,
+        descender: loadedFont.descender,
+        glyphs
+      });
+      if (loadedFont.kerningPairs) newFont.kerningPairs = { ...loadedFont.kerningPairs };
+
+      const buf = newFont.toArrayBuffer();
+      let finalBuf = buf;
+      try {
+        if (loadedFontBuffer && loadedFontBuffer.byteLength > 12) {
+          finalBuf = preserveOriginalFontTables(loadedFontBuffer, buf, ['kern', 'GPOS', 'GDEF']);
+        }
+      } catch (e) {
+        finalBuf = buf;
+      }
+      try { loadedFont = opentype.parse(finalBuf.slice(0)); } catch (e) { loadedFont = newFont; }
+      loadedFontBuffer = finalBuf;
+
+      (async () => {
+        try {
+          const previewFamily = 'AVHPreviewVN_' + Date.now();
+          const fontFace = new FontFace(previewFamily, finalBuf.slice(0));
+          await fontFace.load();
+          document.fonts.add(fontFace);
+          fontPreviewText.style.fontFamily = `'${previewFamily}', 'Manrope', sans-serif`;
+        } catch (e) {}
+      })();
+
+      renderVnGlyphGrid();
+      renderSpecialGlyphGrid();
+      if (firstMissingChar && manualVnCharSelect) manualVnCharSelect.value = firstMissingChar;
+
+      const totalNow = VN_CHARS.filter(ch => {
+        const g = loadedFont.charToGlyph(ch);
+        return (g && g.index > 0) || autoComposedSet.has(ch) || !!manualVnOverrides[ch];
+      }).length;
+      const pct = Math.round((totalNow / VN_CHARS.length) * 100);
+
+      if (download) {
+        downloadBlob(new Blob([finalBuf], { type: 'font/ttf' }), `RHINO-${loadedFontName}.ttf`);
+        notify('Đã tải bản Việt hóa', `Đã xuất file RHINO-${loadedFontName}.ttf (${pct}% tiếng Việt) kèm kerning gốc.`);
+      } else {
+        manualVnPanel.classList.remove('hidden');
+        loadManualSlidersForChar();
+        notify('Đã cập nhật bản xem trước', `Đã tự động ghép ${added} ký tự. Ô màu xanh lá là đã Việt hóa — bấm trực tiếp vào bất kỳ ký tự nào để chỉnh sửa!`);
+      }
+      return newFont;
+    }
+
+    // Giữ nguyên các bảng OpenType Kerning (kern, GPOS, GDEF) từ font gốc khi xuất TTF mới
+    function preserveOriginalFontTables(origBuf, newBuf, targetTags = ['kern', 'GPOS', 'GDEF']) {
+      function readTables(buf) {
+        const view = new DataView(buf);
+        const sfntVersion = view.getUint32(0, false);
+        const numTables = view.getUint16(4, false);
+        const map = {};
+        for (let i = 0; i < numTables; i++) {
+          const off = 12 + i * 16;
+          const tag = String.fromCharCode(
+            view.getUint8(off), view.getUint8(off + 1),
+            view.getUint8(off + 2), view.getUint8(off + 3)
+          );
+          const checksum = view.getUint32(off + 4, false);
+          const offset = view.getUint32(off + 8, false);
+          const length = view.getUint32(off + 12, false);
+          if (offset + length <= buf.byteLength) {
+            map[tag] = { tag, checksum, data: new Uint8Array(buf, offset, length) };
+          }
+        }
+        return { sfntVersion, map };
+      }
+
+      const orig = readTables(origBuf);
+      const next = readTables(newBuf);
+      let injected = 0;
+      targetTags.forEach(tag => {
+        if (orig.map[tag]) {
+          next.map[tag] = orig.map[tag];
+          injected++;
+        }
+      });
+      if (!injected) return newBuf;
+
+      const tags = Object.keys(next.map).sort();
+      const numTables = tags.length;
+      let maxPow2 = 1, entrySelector = 0;
+      while (maxPow2 * 2 <= numTables) { maxPow2 *= 2; entrySelector++; }
+      const searchRange = maxPow2 * 16;
+      const rangeShift = numTables * 16 - searchRange;
+
+      let totalSize = 12 + numTables * 16;
+      const records = tags.map(tag => {
+        const t = next.map[tag];
+        const len = t.data.byteLength;
+        const pad = (4 - (len % 4)) % 4;
+        const rec = { tag, data: t.data, length: len, offset: totalSize, checksum: t.checksum };
+        totalSize += len + pad;
+        return rec;
+      });
+
+      const out = new ArrayBuffer(totalSize);
+      const oView = new DataView(out);
+      const oBytes = new Uint8Array(out);
+      oView.setUint32(0, next.sfntVersion, false);
+      oView.setUint16(4, numTables, false);
+      oView.setUint16(6, searchRange, false);
+      oView.setUint16(8, entrySelector, false);
+      oView.setUint16(10, rangeShift, false);
+
+      records.forEach((rec, i) => {
+        const off = 12 + i * 16;
+        for (let c = 0; c < 4; c++) oView.setUint8(off + c, rec.tag.charCodeAt(c));
+        oView.setUint32(off + 4, rec.checksum, false);
+        oView.setUint32(off + 8, rec.offset, false);
+        oView.setUint32(off + 12, rec.length, false);
+        oBytes.set(rec.data, rec.offset);
+      });
+
+      return out;
+    }
+
+    fontDropZone.addEventListener('click', () => fontFileInput.click());
+    fontDropZone.addEventListener('dragover', e => { e.preventDefault(); fontDropZone.classList.add('dragover'); });
+    fontDropZone.addEventListener('dragleave', () => fontDropZone.classList.remove('dragover'));
+    fontDropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      fontDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFontFile(e.dataTransfer.files[0]);
+    });
+    fontFileInput.addEventListener('change', e => {
+      if (e.target.files.length) handleFontFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    fontSizeSlider.addEventListener('input', () => {
+      fontSizeVal.textContent = `${fontSizeSlider.value}px`;
+      fontPreviewText.style.fontSize = `${fontSizeSlider.value}px`;
+    });
+
+    async function handleFontFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      loadedFontName = file.name.replace(/\.[^/.]+$/, '');
+      document.getElementById('fiFileName').textContent = file.name;
+      loadedFont = null;
+
+      try {
+        let buffer = await file.arrayBuffer();
+        if (ext === 'woff2') {
+          notify('Đang giải nén WOFF2...', 'Đang tải bộ giải mã WebAssembly và chuyển đổi sang SFNT.');
+          const decompressFn = await loadWoff2Decompress();
+          if (decompressFn) {
+            try {
+              const decompressed = await decompressFn(new Uint8Array(buffer));
+              if (decompressed && decompressed.buffer) {
+                buffer = decompressed.buffer.slice(decompressed.byteOffset, decompressed.byteOffset + decompressed.byteLength);
+              } else if (decompressed instanceof ArrayBuffer) {
+                buffer = decompressed;
+              }
+            } catch (decErr) {}
+          }
+        }
+        loadedFontBuffer = buffer;
+
+        try {
+          const previewFamily = 'AVHPreviewFont_' + Date.now();
+          const fontFace = new FontFace(previewFamily, buffer.slice(0));
+          await fontFace.load();
+          document.fonts.add(fontFace);
+          fontPreviewText.style.fontFamily = `'${previewFamily}', 'Manrope', sans-serif`;
+        } catch (previewErr) {}
+
+        try {
+          const headView = new DataView(buffer.slice(0, 4));
+          const sig = headView.getUint32(0, false);
+          if (sig === 0x774F4632) throw new Error('File này thực chất là WOFF2 nên opentype.js chưa đọc trực tiếp được vector.');
+          if (sig === 0x774F4646) throw new Error('File này thực chất là WOFF.');
+
+          loadedFont = opentype.parse(buffer.slice(0));
+          const fam = loadedFont.names.fontFamily?.en || loadedFont.names.fontFamily?.vi || loadedFontName;
+          const sub = loadedFont.names.fontSubfamily?.en || 'Regular';
+          document.getElementById('fiFamily').textContent = fam;
+          document.getElementById('fiStyle').textContent = sub;
+          document.getElementById('fiGlyphs').textContent = loadedFont.numGlyphs;
+
+          autoComposedSet.clear();
+          Object.keys(manualVnOverrides).forEach(k => delete manualVnOverrides[k]);
+          vnUndoStack.length = 0;
+          const undoBtn = document.getElementById('manualVnUndoBtn');
+          if (undoBtn) undoBtn.disabled = true;
+
+          renderVnGlyphGrid();
+          renderSpecialGlyphGrid();
+
+          const present = VN_CHARS.filter(ch => {
+            const g = loadedFont.charToGlyph(ch);
+            return g && g.index > 0;
+          }).length;
+          notify('Đã phân tích font thành công', `${fam} (${sub}) — Độ phủ tiếng Việt: ${Math.round((present / VN_CHARS.length) * 100)}%`);
+        } catch (parseErr) {
+          const errDetail = (parseErr && parseErr.message) ? parseErr.message : 'Cấu trúc bảng SFNT không được opentype.js hỗ trợ.';
+          document.getElementById('fiFamily').textContent = loadedFontName;
+          document.getElementById('fiStyle').textContent = ext.toUpperCase();
+          document.getElementById('fiGlyphs').textContent = '—';
+          document.getElementById('fiVnCoverage').textContent = 'Chế độ tương thích';
+          vnMissingBadge.textContent = 'Không quét được glyph chi tiết';
+          vnGlyphGrid.innerHTML = `<div class="text-xs font-medium text-slate-600 leading-relaxed"><strong>Chi tiết lỗi:</strong> ${errDetail}</div>`;
+          if (specialGlyphsSection) specialGlyphsSection.classList.add('hidden');
+          notify('Chế độ tương thích', errDetail);
+        }
+
+        fontInfoBox.classList.remove('hidden');
+        fontConvertBox.classList.remove('hidden');
+      } catch (err) {
+        notify('Lỗi đọc file font', err.message);
+      }
+    }
+
+    function sfntToWoff(sfntBuffer) {
+      const view = new DataView(sfntBuffer);
+      const sfntFlavor = view.getUint32(0, false);
+      const numTables = view.getUint16(4, false);
+      const tables = [];
+      for (let i = 0; i < numTables; i++) {
+        const entryOff = 12 + i * 16;
+        const tag = view.getUint32(entryOff, false);
+        const checksum = view.getUint32(entryOff + 4, false);
+        const offset = view.getUint32(entryOff + 8, false);
+        const origLength = view.getUint32(entryOff + 12, false);
+        const raw = new Uint8Array(sfntBuffer, offset, origLength);
+        let comp = raw;
+        if (window.pako && origLength > 0) {
+          const deflated = window.pako.deflate(raw);
+          if (deflated.length < origLength) comp = deflated;
+        }
+        tables.push({ tag, checksum, origLength, comp, compLength: comp.length });
+      }
+      const headerSize = 44, dirSize = numTables * 20;
+      let dataOffset = headerSize + dirSize;
+      tables.forEach(t => { t.woffOffset = dataOffset; dataOffset += (t.compLength + 3) & ~3; });
+      const out = new ArrayBuffer(dataOffset);
+      const oView = new DataView(out), oBytes = new Uint8Array(out);
+      oView.setUint32(0, 0x774F4646, false);
+      oView.setUint32(4, sfntFlavor, false);
+      oView.setUint32(8, dataOffset, false);
+      oView.setUint16(12, numTables, false);
+      oView.setUint16(14, 0, false);
+      oView.setUint32(16, sfntBuffer.byteLength, false);
+      oView.setUint16(20, 1, false);
+      oView.setUint16(22, 0, false);
+      tables.forEach((t, i) => {
+        const dOff = headerSize + i * 20;
+        oView.setUint32(dOff, t.tag, false);
+        oView.setUint32(dOff + 4, t.woffOffset, false);
+        oView.setUint32(dOff + 8, t.compLength, false);
+        oView.setUint32(dOff + 12, t.origLength, false);
+        oView.setUint32(dOff + 16, t.checksum, false);
+        oBytes.set(t.comp, t.woffOffset);
+      });
+      return new Blob([out], { type: 'font/woff' });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    let _woff2Decompress = null, _woff2Compress = null;
+    function loadScriptOnce(url) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url; s.async = true;
+        s.onload = () => resolve(true);
+        s.onerror = () => reject(new Error('Không tải được: ' + url));
+        document.head.appendChild(s);
+      });
+    }
+    async function loadWoff2Decompress() {
+      if (_woff2Decompress) return _woff2Decompress;
+      if (typeof window.decompress === 'function') return (_woff2Decompress = window.decompress);
+      if (window.Module && typeof window.Module.decompress === 'function') return (_woff2Decompress = window.Module.decompress);
+      for (const u of ['https://cdn.jsdelivr.net/npm/wawoff2@2.0.1/build/decompress_binding.js', 'https://unpkg.com/wawoff2@2.0.1/build/decompress_binding.js']) {
+        try {
+          await loadScriptOnce(u);
+          await new Promise(r => setTimeout(r, 150));
+          if (typeof window.decompress === 'function') return (_woff2Decompress = window.decompress);
+          if (window.Module && typeof window.Module.decompress === 'function') return (_woff2Decompress = window.Module.decompress);
+        } catch (_) {}
+      }
+      return null;
+    }
+    async function loadWoff2Compress() {
+      if (_woff2Compress) return _woff2Compress;
+      if (typeof window.compress === 'function') return (_woff2Compress = window.compress);
+      if (window.Module && typeof window.Module.compress === 'function') return (_woff2Compress = window.Module.compress);
+      for (const u of ['https://cdn.jsdelivr.net/npm/wawoff2@2.0.1/build/compress_binding.js', 'https://unpkg.com/wawoff2@2.0.1/build/compress_binding.js']) {
+        try {
+          await loadScriptOnce(u);
+          await new Promise(r => setTimeout(r, 150));
+          if (typeof window.compress === 'function') return (_woff2Compress = window.compress);
+          if (window.Module && typeof window.Module.compress === 'function') return (_woff2Compress = window.Module.compress);
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    document.getElementById('convertFontBtn').addEventListener('click', async () => {
+      if (!loadedFont && !loadedFontBuffer) return;
+      const fmt = document.getElementById('fontOutputFormat').value;
+      const convertBtn = document.getElementById('convertFontBtn');
+      convertBtn.disabled = true;
+      const origText = convertBtn.textContent;
+      convertBtn.textContent = 'Đang chuyển đổi...';
+      try {
+        const sfntBuf = loadedFont ? loadedFont.toArrayBuffer() : loadedFontBuffer;
+        if (fmt === 'woff2') {
+          const compressFn = await loadWoff2Compress();
+          if (!compressFn) { notify('Không thể tải bộ nén WOFF2', 'Trình duyệt hoặc mạng đang chặn file JS/WASM từ CDN.'); return; }
+          const compressed = await compressFn(new Uint8Array(sfntBuf));
+          downloadBlob(new Blob([compressed], { type: 'font/woff2' }), `RHINO-${loadedFontName}.woff2`);
+        } else if (fmt === 'woff') {
+          downloadBlob(sfntToWoff(sfntBuf), `RHINO-${loadedFontName}.woff`);
+        } else {
+          downloadBlob(new Blob([sfntBuf], { type: fmt === 'otf' ? 'font/otf' : 'font/ttf' }), `RHINO-${loadedFontName}.${fmt}`);
+        }
+        notify('Chuyển đổi thành công', `Đã xuất file RHINO-${loadedFontName}.${fmt}`);
+      } catch (err) {
+        notify('Lỗi chuyển đổi font', err.message);
+      } finally {
+        convertBtn.disabled = false;
+        convertBtn.textContent = origText;
+      }
+    });
+
+    document.getElementById('autoVnBtn').addEventListener('click', () => {
+      try { rebuildVnFont({ download: false }); } catch (err) { notify('Không thể tự động ghép dấu', err.message); }
+    });
+
+    function drawManualVnPreview() {
+      const ctx = vnEditorCanvas.getContext('2d');
+      const W = vnEditorCanvas.width, H = vnEditorCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!loadedFont) {
+        ctx.fillStyle = '#64748b'; ctx.font = '600 13px Manrope, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Chế độ tương thích không vẽ được vector.', W / 2, H / 2 - 10);
+        ctx.fillText('Hãy nạp file .TTF / .OTF / .WOFF.', W / 2, H / 2 + 12);
+        return;
+      }
+      const ch = manualVnCharSelect.value;
+      const [baseChar, markChar] = VN_BASE_MAP[ch];
+      const baseGlyph = loadedFont.charToGlyph(baseChar);
+      if (!baseGlyph || baseGlyph.index === 0) return;
+
+      const dx = parseFloat(vnOffsetX.value) || 0, dy = parseFloat(vnOffsetY.value) || 0, sc = parseFloat(vnScale.value) || 1;
+      const dx2 = parseFloat(vnOffsetX2.value) || 0, dy2 = parseFloat(vnOffsetY2.value) || 0, sc2 = parseFloat(vnScale2.value) || 1;
+      vnOffsetXVal.textContent = dx; vnOffsetYVal.textContent = dy; vnScaleVal.textContent = `${sc.toFixed(2)}×`;
+      vnOffsetX2Val.textContent = dx2; vnOffsetY2Val.textContent = dy2; vnScale2Val.textContent = `${sc2.toFixed(2)}×`;
+
+      const fontSize = 128, scale = fontSize / loadedFont.unitsPerEm, baselineY = 222;
+      const startX = (W - baseGlyph.advanceWidth * scale) / 2;
+
+      ctx.save(); ctx.strokeStyle = 'rgba(30, 42, 120, 0.25)'; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(16, baselineY); ctx.lineTo(W - 16, baselineY); ctx.stroke(); ctx.restore();
+
+      const basePath = baseGlyph.getPath(startX, baselineY, fontSize);
+      basePath.fill = '#1e293b'; basePath.draw(ctx);
+
+      const bbox = baseGlyph.getBoundingBox();
+      const cx = (bbox.x1 + bbox.x2) / 2;
+      const topY = bbox.y2 + Math.round(loadedFont.unitsPerEm * 0.08);
+      const s = Math.round(loadedFont.unitsPerEm * 0.055);
+      const markRaw = buildMarkPath(markChar, cx, topY, s, bbox, loadedFont.unitsPerEm, dx, dy, sc, dx2, dy2, sc2);
+
+      ctx.save(); ctx.translate(startX, baselineY); ctx.scale(scale, -scale); ctx.fillStyle = '#1e2a78';
+      ctx.beginPath();
+      markRaw.commands.forEach(c => {
+        if (c.type === 'M') ctx.moveTo(c.x, c.y);
+        else if (c.type === 'L') ctx.lineTo(c.x, c.y);
+        else if (c.type === 'Q') ctx.quadraticCurveTo(c.x1, c.y1, c.x, c.y);
+        else if (c.type === 'C') ctx.bezierCurveTo(c.x1, c.y1, c.x2, c.y2, c.x, c.y);
+        else if (c.type === 'Z') ctx.closePath();
+      });
+      ctx.fill(); ctx.restore();
+    }
+
+    function loadManualSlidersForChar() {
+      const ch = manualVnCharSelect.value;
+      const [, markChar] = VN_BASE_MAP[ch];
+      const ov = manualVnOverrides[ch] || { dx: 0, dy: 0, scale: 1, dx2: 0, dy2: 0, scale2: 1 };
+      vnOffsetX.value = ov.dx || 0; vnOffsetY.value = ov.dy || 0; vnScale.value = ov.scale || 1;
+      vnOffsetX2.value = ov.dx2 || 0; vnOffsetY2.value = ov.dy2 || 0; vnScale2.value = ov.scale2 || 1;
+      vnMark2Controls.classList.toggle('hidden', markChar.length < 2);
+      drawManualVnPreview();
+    }
+
+    manualVnToggleBtn.addEventListener('click', () => {
+      if (!loadedFont) notify('Chưa đọc được bảng vector', 'Việt hóa thủ công cần file .TTF, .OTF hoặc .WOFF hợp lệ.');
+      manualVnPanel.classList.toggle('hidden');
+      loadManualSlidersForChar();
+    });
+    manualVnCharSelect.addEventListener('change', loadManualSlidersForChar);
+    [vnOffsetX, vnOffsetY, vnScale, vnOffsetX2, vnOffsetY2, vnScale2].forEach(el => el.addEventListener('input', drawManualVnPreview));
+
+    document.getElementById('manualVnResetCharBtn').addEventListener('click', () => {
+      pushVnUndoState(`đặt lại "${manualVnCharSelect.value}"`);
+      delete manualVnOverrides[manualVnCharSelect.value];
+      loadManualSlidersForChar();
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+    });
+
+    const manualVnUndoBtn = document.getElementById('manualVnUndoBtn');
+    if (manualVnUndoBtn) manualVnUndoBtn.addEventListener('click', undoLastVnChange);
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && getActiveTabId() === 'tab-font') {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        undoLastVnChange();
+      }
+    });
+
+    function getCurrentManualOverride() {
+      return {
+        dx: parseFloat(vnOffsetX.value) || 0, dy: parseFloat(vnOffsetY.value) || 0, scale: parseFloat(vnScale.value) || 1,
+        dx2: parseFloat(vnOffsetX2.value) || 0, dy2: parseFloat(vnOffsetY2.value) || 0, scale2: parseFloat(vnScale2.value) || 1
+      };
+    }
+
+    document.getElementById('manualVnApplyBtn').addEventListener('click', () => {
+      const ch = manualVnCharSelect.value;
+      pushVnUndoState(`lưu "${ch}"`);
+      manualVnOverrides[ch] = getCurrentManualOverride();
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+      renderVnGlyphGrid();
+      drawManualVnPreview();
+      notify('Đã lưu chỉnh sửa thủ công', `Đã lưu thông số cho ký tự "${ch}". Bấm "Xuất Font VN (.TTF)" để lưu vào file font.`);
+    });
+
+    document.getElementById('manualVnApplyGroupBtn').addEventListener('click', () => {
+      const ch = manualVnCharSelect.value;
+      pushVnUndoState(`đồng bộ nhóm dấu từ "${ch}"`);
+      const [, markChar] = VN_BASE_MAP[ch];
+      const primaryMark = markChar[0], secondaryMark = markChar.length > 1 ? markChar[1] : null;
+      const ov = getCurrentManualOverride();
+      const isUpper = ch === ch.toUpperCase() && ch !== ch.toLowerCase();
+      let count = 0;
+      Object.entries(VN_BASE_MAP).forEach(([k, [, m]]) => {
+        const kIsUpper = k === k.toUpperCase() && k !== k.toLowerCase();
+        if (kIsUpper !== isUpper) return;
+        const isSamePrimaryGroup = ['+', '^', '˘', '-'].includes(primaryMark) ? m[0] === primaryMark : m === markChar;
+        if (isSamePrimaryGroup) {
+          const prev = manualVnOverrides[k] || { dx: 0, dy: 0, scale: 1, dx2: 0, dy2: 0, scale2: 1 };
+          const shouldCopyMark2 = secondaryMark && m.length > 1 && m[1] === secondaryMark;
+          manualVnOverrides[k] = { ...prev, dx: ov.dx, dy: ov.dy, scale: ov.scale, ...(shouldCopyMark2 ? { dx2: ov.dx2, dy2: ov.dy2, scale2: ov.scale2 } : {}) };
+          count++;
+        }
+      });
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+      drawManualVnPreview();
+      notify('Đã đồng bộ cùng nhóm dấu', `Đã áp dụng Dấu 1 cho ${count} ký tự ${isUpper ? 'chữ hoa' : 'chữ thường'} thuộc nhóm dấu "${primaryMark}".`);
+    });
+
+    document.getElementById('manualVnApplyCaseBtn').addEventListener('click', () => {
+      const ch = manualVnCharSelect.value;
+      pushVnUndoState(`đồng bộ cả nhóm hoa/thường từ "${ch}"`);
+      const ov = getCurrentManualOverride();
+      const isUpper = ch === ch.toUpperCase() && ch !== ch.toLowerCase();
+      let count = 0;
+      Object.keys(VN_BASE_MAP).forEach(k => {
+        if ((k === k.toUpperCase() && k !== k.toLowerCase()) === isUpper) {
+          manualVnOverrides[k] = { ...ov };
+          count++;
+        }
+      });
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+      drawManualVnPreview();
+      notify('Đã đồng bộ hàng loạt', `Đã áp dụng thông số cho toàn bộ ${count} ký tự ${isUpper ? 'chữ hoa' : 'chữ thường'}.`);
+    });
+
+    document.getElementById('manualVnExportBtn').addEventListener('click', () => {
+      try { rebuildVnFont({ download: true }); } catch (err) { notify('Không thể xuất Việt hóa', err.message); }
+    });
+
+    // TAB 3: CHUYỂN ĐỔI VIDEO & TÁCH ÂM THANH
+    let currentVideoFile = null, currentVideoUrl = null;
+    const videoFileInput = document.getElementById('videoFileInput');
+    const videoDropZone = document.getElementById('videoDropZone');
+    const videoWorkspace = document.getElementById('videoWorkspace');
+    const videoPreview = document.getElementById('videoPreview');
+    const videoOutputFormat = document.getElementById('videoOutputFormat');
+    const convertVideoBtn = document.getElementById('convertVideoBtn');
+    const videoProgressWrap = document.getElementById('videoProgressWrap');
+    const videoProgressBar = document.getElementById('videoProgressBar');
+    const videoProgressText = document.getElementById('videoProgressText');
+
+    videoDropZone.addEventListener('click', () => videoFileInput.click());
+    videoDropZone.addEventListener('dragover', e => { e.preventDefault(); videoDropZone.classList.add('dragover'); });
+    videoDropZone.addEventListener('dragleave', () => videoDropZone.classList.remove('dragover'));
+    videoDropZone.addEventListener('drop', e => {
+      e.preventDefault(); videoDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleVideoFile(e.dataTransfer.files[0]);
+    });
+    videoFileInput.addEventListener('change', e => {
+      if (e.target.files.length) handleVideoFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    function formatDuration(sec) {
+      if (!isFinite(sec)) return '—';
+      return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    }
+
+    function handleVideoFile(file) {
+      if (!file || (!file.type.startsWith('video/') && !/\.(mp4|webm|mov|mkv|avi)$/i.test(file.name))) {
+        notify('Định dạng không hỗ trợ', 'Vui lòng chọn file video (.MP4, .WEBM, .MOV, .MKV, .AVI).');
+        return;
+      }
+      currentVideoFile = file;
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(file);
+      videoPreview.src = currentVideoUrl;
+      videoWorkspace.classList.remove('hidden');
+      document.getElementById('vidName').textContent = file.name;
+      document.getElementById('vidSize').textContent = formatBytes(file.size);
+      videoPreview.onloadedmetadata = () => {
+        document.getElementById('vidRes').textContent = `${videoPreview.videoWidth} × ${videoPreview.videoHeight}`;
+        document.getElementById('vidDur').textContent = formatDuration(videoPreview.duration);
+      };
+      notify('Đã nạp video', file.name);
+    }
+
+    function audioBufferToWavBlob(buffer) {
+      const numChannels = buffer.numberOfChannels, sampleRate = buffer.sampleRate;
+      const length = buffer.length * numChannels * 2 + 44;
+      const out = new ArrayBuffer(length), view = new DataView(out);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, length - 8, true); writeStr(8, 'WAVE'); writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, buffer.length * numChannels * 2, true);
+      let offset = 44;
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) channels.push(buffer.getChannelData(c));
+      for (let i = 0; i < buffer.length; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          const sample = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([out], { type: 'audio/wav' });
+    }
+
+    convertVideoBtn.addEventListener('click', async () => {
+      if (!currentVideoFile) return;
+      const fmt = videoOutputFormat.value;
+      const baseName = currentVideoFile.name.replace(/\.[^/.]+$/, '');
+      convertVideoBtn.disabled = true;
+      videoProgressWrap.classList.remove('hidden');
+      videoProgressBar.style.width = '10%';
+      videoProgressText.textContent = 'Đang xử lý...';
+      try {
+        if (fmt === 'wav') {
+          const arrBuf = await currentVideoFile.arrayBuffer();
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const decoded = await audioCtx.decodeAudioData(arrBuf);
+          const wavBlob = audioBufferToWavBlob(decoded);
+          videoProgressBar.style.width = '100%'; videoProgressText.textContent = 'Hoàn tất!';
+          downloadBlob(wavBlob, `${baseName}.wav`);
+          notify('Đã tách âm thanh thành công', `Đã tải xuống ${baseName}.wav`);
+        } else {
+          const mime = fmt === 'mp4'
+            ? (MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm')
+            : (MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm');
+          const outExt = mime.includes('mp4') ? 'mp4' : 'webm';
+          videoPreview.currentTime = 0;
+          await videoPreview.play();
+          const stream = videoPreview.captureStream ? videoPreview.captureStream() : videoPreview.mozCaptureStream();
+          const recorder = new MediaRecorder(stream, { mimeType: mime });
+          const chunks = [];
+          recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          const done = new Promise(resolve => { recorder.onstop = resolve; });
+          recorder.start();
+          const timer = setInterval(() => {
+            if (videoPreview.duration) {
+              const p = Math.min(99, Math.round((videoPreview.currentTime / videoPreview.duration) * 100));
+              videoProgressBar.style.width = `${p}%`;
+              videoProgressText.textContent = `Đang chuyển đổi: ${p}%`;
+            }
+          }, 250);
+          await new Promise(res => { videoPreview.onended = res; });
+          clearInterval(timer); recorder.stop(); await done; videoPreview.pause();
+          videoProgressBar.style.width = '100%'; videoProgressText.textContent = 'Hoàn tất!';
+          downloadBlob(new Blob(chunks, { type: mime }), `${baseName}.${outExt}`);
+          notify('Chuyển đổi video thành công', `Đã tải xuống ${baseName}.${outExt}`);
+        }
+      } catch (err) {
+        notify('Lỗi chuyển đổi video', err.message);
+      } finally {
+        convertVideoBtn.disabled = false;
+      }
+    });
+
+    // TAB 4: AN VIỆT - 360 TOOL & HIGH-RES CAPTURE
+    function initV360Tool() {
+      const container = document.getElementById('v360-container');
+      const canvas = document.getElementById('v360-viewer');
+      const dropzone = document.getElementById('v360-dropzone');
+      const toolbar = document.getElementById('v360-toolbar');
+      const hudInfo = document.getElementById('v360-hudInfo');
+      const brandHud = document.getElementById('v360-brandHud');
+      const fileInput = document.getElementById('v360-fileInput');
+      const captureBtn = document.getElementById('v360-captureBtn');
+      const changeFileBtn = document.getElementById('v360-changeFileBtn');
+      const initialSelectBtn = document.getElementById('v360-initialSelectBtn');
+      const fullscreenBtn = document.getElementById('v360-fullscreenBtn');
+      const fsIcon = document.getElementById('v360-fsIcon');
+      const ratioSelect = document.getElementById('v360-ratioSelect');
+      const qualitySelect = document.getElementById('v360-qualitySelect');
+      const viewfinderWrapper = document.getElementById('v360-viewfinderWrapper');
+      const viewfinderBox = document.getElementById('v360-viewfinderBox');
+      const vfBadge = document.getElementById('v360-vfBadge');
+      const flash = document.getElementById('v360-flash');
+      const shutterFrame = document.getElementById('v360-shutterFrame');
+      const toast = document.getElementById('v360-toast');
+
+      initialSelectBtn.addEventListener('click', () => fileInput.click());
+      changeFileBtn.addEventListener('click', () => fileInput.click());
+
+      function updateFullscreenUI() {
+        const isFs = document.fullscreenElement === container;
+        const label = fullscreenBtn.querySelector('.v360-btn-label');
+        if (label) label.textContent = isFs ? 'Thu gọn' : 'Toàn màn hình';
+        if (fsIcon) {
+          fsIcon.innerHTML = isFs
+            ? '<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>'
+            : '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>';
+        }
+        setTimeout(() => { if (window.v360Resize) window.v360Resize(); }, 80);
+      }
+
+      fullscreenBtn.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement === container) {
+            await document.exitFullscreen();
+          } else {
+            await container.requestFullscreen();
+          }
+        } catch (err) {
+          showToast('Không thể bật toàn màn hình', err.message || 'Trình duyệt không hỗ trợ.');
+        }
+      });
+
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+
+      const getW = () => container.clientWidth || window.innerWidth;
+      const getH = () => container.clientHeight || window.innerHeight;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(75, getW() / getH(), 0.1, 1000);
+      camera.target = new THREE.Vector3(0, 0, 0);
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(getW(), getH(), false);
+      const gl = renderer.getContext();
+      const MAX_SAFE_DIM = 7680, MAX_SAFE_PIXELS = 33000000;
+
+      const geometry = new THREE.SphereGeometry(500, 120, 80);
+      geometry.scale(-1, 1, 1);
+      const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      scene.add(new THREE.Mesh(geometry, material));
+
+      let isUserInteracting = false, onPointerDownMouseX = 0, onPointerDownMouseY = 0;
+      let lon = 0, onPointerDownLon = 0, lat = 0, onPointerDownLat = 0;
+      let origWidth = 0, origHeight = 0, currentFileName = 'AnViet-360-capture', toastTimer = null;
+
+      function getTargetAspect(ratioMode) {
+        if (ratioMode === '16:9') return 16 / 9;
+        if (ratioMode === '4:3') return 4 / 3;
+        if (ratioMode === '3:2') return 3 / 2;
+        if (ratioMode === '1:1') return 1;
+        if (ratioMode === '9:16') return 9 / 16;
+        return getW() / getH();
+      }
+      function getCalculatedRect() {
+        const winW = getW(), winH = getH(), ratioMode = ratioSelect.value;
+        if (ratioMode === 'screen') return { left: 0, top: 0, width: winW, height: winH };
+        const targetAspect = getTargetAspect(ratioMode);
+        const maxW = winW * 0.88, maxH = Math.max(240, winH - 185);
+        let boxW = maxW, boxH = boxW / targetAspect;
+        if (boxH > maxH) { boxH = maxH; boxW = boxH * targetAspect; }
+        return { left: (winW - boxW) / 2, top: ((winH - 54) - boxH) / 2, width: boxW, height: boxH };
+      }
+      function calculateOutputResolution(rect) {
+        const ratioMode = ratioSelect.value, qualityMode = qualitySelect.value;
+        const targetAspect = getTargetAspect(ratioMode);
+        const fullHalfRad = THREE.MathUtils.degToRad(camera.fov) / 2;
+        const effectiveVFovRad = 2 * Math.atan(Math.tan(fullHalfRad) * (rect.height / getH()));
+        const effectiveHFovDeg = 2 * Math.atan(Math.tan(effectiveVFovRad / 2) * targetAspect) * (180 / Math.PI);
+        let longEdge = qualityMode === 'native'
+          ? Math.max(1920, Math.round((origWidth / 360) * effectiveHFovDeg), Math.round(((origWidth / 360) * effectiveHFovDeg) / targetAspect))
+          : parseInt(qualityMode, 10);
+        longEdge = Math.min(MAX_SAFE_DIM, longEdge);
+        let targetWidth = targetAspect >= 1 ? longEdge : Math.round(longEdge * targetAspect);
+        let targetHeight = targetAspect >= 1 ? Math.round(longEdge / targetAspect) : longEdge;
+        if (targetWidth * targetHeight > MAX_SAFE_PIXELS) {
+          const scale = Math.sqrt(MAX_SAFE_PIXELS / (targetWidth * targetHeight));
+          targetWidth = Math.floor(targetWidth * scale);
+          targetHeight = Math.round(targetWidth / targetAspect);
+        }
+        return { width: targetWidth, height: targetHeight, aspect: targetAspect };
+      }
+      function updateViewfinder() {
+        const ratioMode = ratioSelect.value, rect = getCalculatedRect();
+        viewfinderWrapper.classList.toggle('fullscreen-mode', ratioMode === 'screen');
+        viewfinderBox.style.width = `${Math.round(rect.width)}px`;
+        viewfinderBox.style.height = `${Math.round(rect.height)}px`;
+        if (origWidth > 0) {
+          const res = calculateOutputResolution(rect);
+          vfBadge.textContent = `Khung ${ratioMode} • Xuất ${res.width} × ${res.height} px`;
+        } else vfBadge.textContent = `Khung ${ratioMode}`;
+      }
+      ratioSelect.addEventListener('change', updateViewfinder);
+      qualitySelect.addEventListener('change', updateViewfinder);
+
+      function showToast(title, sub) {
+        document.getElementById('v360-toastTitle').textContent = title;
+        document.getElementById('v360-toastSub').textContent = sub;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3800);
+      }
+      function setButtonLoading(btn, isLoading, text) {
+        btn.disabled = isLoading; btn.classList.toggle('loading', isLoading);
+        btn.querySelector('.v360-btn-label').textContent = text;
+      }
+      function load360Image(file) {
+        if (!file || !file.type.startsWith('image/')) { showToast('Định dạng không hỗ trợ', 'Vui lòng chọn file ảnh (JPG, PNG, WEBP)'); return; }
+        setButtonLoading(initialSelectBtn, true, 'Đang giải mã ảnh...');
+        setButtonLoading(changeFileBtn, true, 'Đang nạp...');
+        currentFileName = file.name.replace(/\.[^/.]+$/, '');
+        const objectUrl = URL.createObjectURL(file), img = new Image();
+        img.onload = () => {
+          origWidth = img.naturalWidth; origHeight = img.naturalHeight;
+          document.getElementById('v360-origRes').textContent = `${origWidth} × ${origHeight} px`;
+          const texture = new THREE.Texture(img);
+          texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter; texture.generateMipmaps = false; texture.needsUpdate = true;
+          if (material.map) material.map.dispose();
+          material.map = texture; material.needsUpdate = true;
+          URL.revokeObjectURL(objectUrl);
+          setButtonLoading(initialSelectBtn, false, 'Chọn file ảnh 360');
+          setButtonLoading(changeFileBtn, false, 'Đổi ảnh khác');
+          dropzone.classList.add('hidden'); toolbar.classList.remove('hidden'); hudInfo.classList.remove('hidden'); brandHud.classList.remove('hidden'); viewfinderWrapper.classList.add('active');
+          window.v360Resize();
+          showToast('Đã nạp ảnh 360 thành công', `Độ phân giải gốc: ${origWidth} × ${origHeight} px`);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          setButtonLoading(initialSelectBtn, false, 'Chọn file ảnh 360');
+          setButtonLoading(changeFileBtn, false, 'Đổi ảnh khác');
+          showToast('Lỗi đọc file ảnh', 'Không thể mở file này, hãy thử file khác');
+        };
+        img.src = objectUrl;
+      }
+      fileInput.addEventListener('change', (e) => { if (e.target.files.length) load360Image(e.target.files[0]); fileInput.value = ''; });
+
+      let dragCounter = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (getActiveTabId() !== 'tab-360') return;
+        e.preventDefault(); dragCounter++;
+        if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) container.classList.add('v360-dragging');
+      });
+      window.addEventListener('dragover', (e) => {
+        if (getActiveTabId() !== 'tab-360') return;
+        e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      });
+      window.addEventListener('dragleave', () => {
+        if (getActiveTabId() !== 'tab-360') return;
+        dragCounter--;
+        if (dragCounter <= 0) { dragCounter = 0; container.classList.remove('v360-dragging'); }
+      });
+      window.addEventListener('drop', (e) => {
+        if (getActiveTabId() !== 'tab-360') return;
+        e.preventDefault(); dragCounter = 0; container.classList.remove('v360-dragging');
+        if (e.dataTransfer && e.dataTransfer.files.length) load360Image(e.dataTransfer.files[0]);
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        isUserInteracting = true; onPointerDownMouseX = e.clientX; onPointerDownMouseY = e.clientY;
+        onPointerDownLon = lon; onPointerDownLat = lat;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isUserInteracting) return;
+        const factor = camera.fov / 75 * 0.15;
+        lon = (onPointerDownMouseX - e.clientX) * factor + onPointerDownLon;
+        lat = (e.clientY - onPointerDownMouseY) * factor + onPointerDownLat;
+      });
+      window.addEventListener('pointerup', () => { isUserInteracting = false; });
+      canvas.addEventListener('wheel', (e) => {
+        if (getActiveTabId() !== 'tab-360') return;
+        e.preventDefault();
+        camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.04, 20, 100);
+        camera.updateProjectionMatrix(); updateViewfinder();
+      }, { passive: false });
+
+      window.v360Resize = () => {
+        const w = getW(), h = getH();
+        if (w === 0 || h === 0) return;
+        camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false); updateViewfinder();
+      };
+      window.addEventListener('resize', window.v360Resize);
+
+      (function animate() {
+        requestAnimationFrame(animate);
+        if (getActiveTabId() !== 'tab-360') return;
+        lat = Math.max(-85, Math.min(85, lat));
+        const phi = THREE.MathUtils.degToRad(90 - lat), theta = THREE.MathUtils.degToRad(lon);
+        camera.target.x = 500 * Math.sin(phi) * Math.cos(theta);
+        camera.target.y = 500 * Math.cos(phi);
+        camera.target.z = 500 * Math.sin(phi) * Math.sin(theta);
+        camera.lookAt(camera.target);
+        document.getElementById('v360-camAngles').textContent = `Yaw ${Math.round(((lon % 360) + 360) % 360)}° | Pitch ${Math.round(lat)}° | FOV ${Math.round(camera.fov)}°`;
+        renderer.render(scene, camera);
+      })();
+
+      function triggerCapture() {
+        if (!origWidth || captureBtn.disabled) return;
+        setButtonLoading(captureBtn, true, 'Đang xuất ảnh...'); shutterFrame.classList.add('snap');
+        setTimeout(() => {
+          const winW = getW(), winH = getH(), prevPixelRatio = renderer.getPixelRatio();
+          const containerRect = container.getBoundingClientRect();
+          const domRect = ratioSelect.value === 'screen'
+            ? { left: 0, top: 0, width: winW, height: winH }
+            : (() => { const r = viewfinderBox.getBoundingClientRect(); return { left: r.left - containerRect.left, top: r.top - containerRect.top, width: r.width, height: r.height }; })();
+          const res = calculateOutputResolution(domRect);
+          renderer.setPixelRatio(1); renderer.setSize(res.width, res.height, false);
+          let finalW = gl.drawingBufferWidth, finalH = gl.drawingBufferHeight;
+          if (finalW !== res.width || finalH !== res.height) {
+            const scale = Math.min(finalW / res.width, finalH / res.height);
+            finalW = Math.floor(res.width * scale); finalH = Math.floor(res.height * scale);
+            renderer.setSize(finalW, finalH, false);
+          }
+          camera.setViewOffset(winW, winH, domRect.left, domRect.top, domRect.width, domRect.height);
+          renderer.render(scene, camera);
+          flash.style.opacity = '0.65';
+          setTimeout(() => { flash.style.opacity = '0'; shutterFrame.classList.remove('snap'); }, 140);
+          canvas.toBlob((blob) => {
+            const fileName = `${currentFileName}_Yaw${Math.round(((lon % 360) + 360) % 360)}_Pitch${Math.round(lat)}_${finalW}x${finalH}.png`;
+            downloadBlob(blob, fileName);
+            setButtonLoading(captureBtn, false, 'Chụp & Lưu Ảnh');
+            showToast('Đã chụp & lưu thành công', fileName);
+          }, 'image/png');
+          camera.clearViewOffset(); camera.aspect = winW / winH; camera.updateProjectionMatrix();
+          renderer.setPixelRatio(prevPixelRatio); renderer.setSize(winW, winH, false); renderer.render(scene, camera);
+        }, 40);
+      }
+      captureBtn.addEventListener('click', triggerCapture);
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && getActiveTabId() === 'tab-360' && origWidth) { e.preventDefault(); triggerCapture(); }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateRenameUI();
+      initV360Tool();
+    });
+  </script>
+</body>
+</html>
