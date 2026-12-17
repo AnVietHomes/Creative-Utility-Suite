@@ -695,15 +695,27 @@
     <section id="tab-font" class="tab-panel space-y-5">
       <div class="glass-panel p-5 sm:p-6">
         <h2 class="text-lg font-extrabold text-[#1e2a78]">Chuyển đổi Font &amp; Kiểm tra Việt hóa</h2>
-        <p class="text-xs font-medium text-slate-500 mt-1 mb-4">Hỗ trợ đầy đủ .TTF, .OTF, .WOFF, .WOFF2 — kiểm tra độ phủ tiếng Việt và ghép dấu tự động/thủ công</p>
+        <p class="text-xs font-medium text-slate-500 mt-1 mb-4">Hỗ trợ .TTF, .OTF, .WOFF, .WOFF2 — kéo thả 1 file hoặc cả bộ Family (Regular, Bold, Light...) để đồng bộ dấu &amp; xuất hàng loạt</p>
 
-        <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" hidden />
+        <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" multiple hidden />
         <div id="fontDropZone" class="drop-zone p-8 text-center">
           <div class="w-10 h-10 mx-auto rounded-xl bg-[#1e2a78]/10 text-[#1e2a78] flex items-center justify-center mb-2">
             <svg class="icon" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
           </div>
-          <div class="text-sm font-bold text-slate-700">Kéo thả file Font vào đây hoặc bấm để chọn</div>
+          <div class="text-sm font-bold text-slate-700">Kéo thả 1 hoặc nhiều file Font (cả Family) vào đây hoặc bấm để chọn</div>
           <div class="text-xs font-medium text-slate-500 mt-1">Hỗ trợ .TTF, .OTF, .WOFF, .WOFF2</div>
+        </div>
+      </div>
+
+      <!-- Thanh quản lý nhiều kiểu dáng trong cùng Family -->
+      <div id="fontFamilyBar" class="hidden glass-panel p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-700 mr-1">Bộ Family đã nạp:</span>
+          <div id="fontFamilyTabs" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="syncFamilyOverridesBtn" class="btn btn-outline-navy !h-9 !px-3.5 !text-xs">Áp dụng thông số dấu cho cả Family</button>
+          <button type="button" id="exportFamilyZipBtn" class="btn btn-navy !h-9 !px-3.5 !text-xs">Xuất cả Family (.ZIP)</button>
         </div>
       </div>
 
@@ -1443,7 +1455,7 @@
         const files = await extractFilesFromDataTransfer(e.dataTransfer);
         if (files.length) await loadImagesFromFileList(files);
       } else if (tabId === 'tab-font' && e.dataTransfer.files?.length) {
-        await handleFontFile(e.dataTransfer.files[0]);
+        await handleFontFiles(Array.from(e.dataTransfer.files));
       } else if (tabId === 'tab-video' && e.dataTransfer.files?.length) {
         handleVideoFile(e.dataTransfer.files[0]);
       }
@@ -1493,13 +1505,13 @@
     const vnUndoStack = [];
     const MAX_VN_UNDO = 30;
 
-    const fontFileInput = document.getElementById('fontFileInput');
-    const fontDropZone = document.getElementById('fontDropZone');
-    const fontInfoBox = document.getElementById('fontInfoBox');
-    const fontConvertBox = document.getElementById('fontConvertBox');
-    const fontPreviewText = document.getElementById('fontPreviewText');
-    const fontSizeSlider = document.getElementById('fontSizeSlider');
-    const fontSizeVal = document.getElementById('fontSizeVal');
+    // Quản lý nhiều file font cùng Family
+    let fontFamilyItems = [];
+    let activeFontFamilyIdx = -1;
+    const fontFamilyBar = document.getElementById('fontFamilyBar');
+    const fontFamilyTabs = document.getElementById('fontFamilyTabs');
+    const syncFamilyOverridesBtn = document.getElementById('syncFamilyOverridesBtn');
+    const exportFamilyZipBtn = document.getElementById('exportFamilyZipBtn');
     const vnGlyphGrid = document.getElementById('vnGlyphGrid');
     const vnMissingBadge = document.getElementById('vnMissingBadge');
     const specialGlyphsSection = document.getElementById('specialGlyphsSection');
@@ -2023,16 +2035,262 @@
     fontDropZone.addEventListener('drop', e => {
       e.preventDefault();
       fontDropZone.classList.remove('dragover');
-      if (e.dataTransfer.files.length) handleFontFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer.files.length) handleFontFiles(Array.from(e.dataTransfer.files));
     });
     fontFileInput.addEventListener('change', e => {
-      if (e.target.files.length) handleFontFile(e.target.files[0]);
+      if (e.target.files.length) handleFontFiles(Array.from(e.target.files));
       e.target.value = '';
     });
     fontSizeSlider.addEventListener('input', () => {
       fontSizeVal.textContent = `${fontSizeSlider.value}px`;
       fontPreviewText.style.fontSize = `${fontSizeSlider.value}px`;
     });
+
+    function saveCurrentFontToFamilyState() {
+      if (activeFontFamilyIdx < 0 || !fontFamilyItems[activeFontFamilyIdx]) return;
+      const cur = fontFamilyItems[activeFontFamilyIdx];
+      cur.font = loadedFont;
+      cur.buffer = loadedFontBuffer;
+      cur.overrides = JSON.parse(JSON.stringify(manualVnOverrides));
+      cur.autoComposed = Array.from(autoComposedSet);
+    }
+
+    function renderFontFamilyBar() {
+      if (!fontFamilyBar || !fontFamilyTabs) return;
+      if (fontFamilyItems.length <= 1) {
+        fontFamilyBar.classList.add('hidden');
+        return;
+      }
+      fontFamilyBar.classList.remove('hidden');
+      fontFamilyTabs.innerHTML = '';
+      fontFamilyItems.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = idx === activeFontFamilyIdx;
+        btn.className = isActive
+          ? 'h-8 px-3 rounded-lg text-xs font-extrabold bg-[#1e2a78] text-white shadow-sm cursor-pointer'
+          : 'h-8 px-3 rounded-lg text-xs font-bold bg-white/80 text-slate-700 border border-slate-200 hover:border-[#1e2a78] cursor-pointer';
+        btn.textContent = item.styleLabel || item.fileName;
+        btn.title = item.fileName;
+        btn.addEventListener('click', () => switchFontFamilyItem(idx));
+        fontFamilyTabs.appendChild(btn);
+      });
+    }
+
+    async function switchFontFamilyItem(idx) {
+      if (idx < 0 || idx >= fontFamilyItems.length) return;
+      saveCurrentFontToFamilyState();
+      activeFontFamilyIdx = idx;
+      const item = fontFamilyItems[idx];
+
+      loadedFont = item.font;
+      loadedFontName = item.baseName;
+      loadedFontBuffer = item.buffer;
+      document.getElementById('fiFileName').textContent = item.fileName;
+
+      Object.keys(manualVnOverrides).forEach(k => delete manualVnOverrides[k]);
+      Object.entries(item.overrides || {}).forEach(([k, v]) => { manualVnOverrides[k] = { ...v }; });
+      autoComposedSet = new Set(item.autoComposed || []);
+      vnUndoStack.length = 0;
+      const undoBtn = document.getElementById('manualVnUndoBtn');
+      if (undoBtn) undoBtn.disabled = true;
+      manualVnStatus.textContent = `Đã chỉnh ${Object.keys(manualVnOverrides).length} ký tự`;
+
+      if (item.buffer) {
+        try {
+          const previewFamily = 'AVHPreviewFont_' + Date.now();
+          const fontFace = new FontFace(previewFamily, item.buffer.slice(0));
+          await fontFace.load();
+          document.fonts.add(fontFace);
+          fontPreviewText.style.fontFamily = `'${previewFamily}', 'Manrope', sans-serif`;
+        } catch (_) {}
+      }
+
+      if (loadedFont) {
+        const fam = loadedFont.names.fontFamily?.en || loadedFont.names.fontFamily?.vi || loadedFontName;
+        const sub = loadedFont.names.fontSubfamily?.en || 'Regular';
+        document.getElementById('fiFamily').textContent = fam;
+        document.getElementById('fiStyle').textContent = sub;
+        document.getElementById('fiGlyphs').textContent = loadedFont.numGlyphs;
+        renderVnGlyphGrid();
+        renderSpecialGlyphGrid();
+      } else {
+        document.getElementById('fiFamily').textContent = loadedFontName;
+        document.getElementById('fiStyle').textContent = item.ext.toUpperCase();
+        document.getElementById('fiGlyphs').textContent = '—';
+        document.getElementById('fiVnCoverage').textContent = 'Chế độ tương thích';
+        vnMissingBadge.textContent = 'Không quét được glyph chi tiết';
+        if (specialGlyphsSection) specialGlyphsSection.classList.add('hidden');
+      }
+
+      if (!manualVnPanel.classList.contains('hidden')) loadManualSlidersForChar();
+      renderFontFamilyBar();
+      fontInfoBox.classList.remove('hidden');
+      fontConvertBox.classList.remove('hidden');
+    }
+
+    async function handleFontFiles(fileList) {
+      const validFiles = fileList.filter(f => /\.(ttf|otf|woff|woff2)$/i.test(f.name));
+      if (!validFiles.length) {
+        notify('Không có file font hợp lệ', 'Vui lòng chọn file .TTF, .OTF, .WOFF hoặc .WOFF2.');
+        return;
+      }
+      if (validFiles.length === 1) {
+        fontFamilyItems = [];
+        activeFontFamilyIdx = -1;
+        renderFontFamilyBar();
+        await handleFontFile(validFiles[0]);
+        return;
+      }
+
+      notify('Đang nạp bộ Family...', `Đang phân tích ${validFiles.length} file font cùng lúc.`);
+      const items = [];
+      for (const file of validFiles) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const baseName = file.name.replace(/\.[^/.]+$/, '');
+        let buffer = await file.arrayBuffer();
+        if (ext === 'woff2') {
+          const decompressFn = await loadWoff2Decompress();
+          if (decompressFn) {
+            try {
+              const decompressed = await decompressFn(new Uint8Array(buffer));
+              if (decompressed && decompressed.buffer) {
+                buffer = decompressed.buffer.slice(decompressed.byteOffset, decompressed.byteOffset + decompressed.byteLength);
+              } else if (decompressed instanceof ArrayBuffer) {
+                buffer = decompressed;
+              }
+            } catch (_) {}
+          }
+        }
+        let parsed = null;
+        let styleLabel = baseName;
+        try {
+          parsed = opentype.parse(buffer.slice(0));
+          styleLabel = parsed.names.fontSubfamily?.en || baseName;
+        } catch (_) {}
+        items.push({
+          fileName: file.name,
+          baseName,
+          ext,
+          styleLabel,
+          buffer,
+          font: parsed,
+          overrides: {},
+          autoComposed: []
+        });
+      }
+      fontFamilyItems = items;
+      activeFontFamilyIdx = -1;
+      await switchFontFamilyItem(0);
+      notify('Đã nạp bộ Family', `Đã nạp ${items.length} kiểu dáng. Chỉnh dấu ở 1 bản rồi bấm "Áp dụng thông số dấu cho cả Family" để đồng bộ!`);
+    }
+
+    function buildFontBufferWithOverrides(fontObj, origBuf, baseName, overridesObj) {
+      const glyphs = [];
+      for (let i = 0; i < fontObj.glyphs.length; i++) glyphs.push(fontObj.glyphs.get(i));
+
+      Object.entries(VN_BASE_MAP).forEach(([vnChar, [baseChar, markChar]]) => {
+        const override = overridesObj[vnChar];
+        const existing = fontObj.charToGlyph(vnChar);
+        const isMissing = !existing || existing.index === 0;
+        if (!isMissing && !override) return;
+
+        const baseGlyph = fontObj.charToGlyph(baseChar);
+        if (!baseGlyph || baseGlyph.index === 0) return;
+
+        const newPath = new opentype.Path();
+        baseGlyph.path.commands.forEach(c => newPath.commands.push({ ...c }));
+        const bbox = baseGlyph.getBoundingBox();
+        const cx = (bbox.x1 + bbox.x2) / 2;
+        const topY = bbox.y2 + Math.round(fontObj.unitsPerEm * 0.08);
+        const s = Math.round(fontObj.unitsPerEm * 0.055);
+        const ov = override || {};
+        const markPath = buildMarkPath(markChar, cx, topY, s, bbox, fontObj.unitsPerEm, ov.dx || 0, ov.dy || 0, ov.scale || 1, ov.dx2 || 0, ov.dy2 || 0, ov.scale2 || 1);
+        const safeMarkCmds = normalizeMarkWinding(markPath.commands, baseGlyph.path.commands);
+        safeMarkCmds.forEach(c => newPath.commands.push({ ...c }));
+
+        const newGlyph = new opentype.Glyph({
+          name: 'uni' + vnChar.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'),
+          unicode: vnChar.charCodeAt(0),
+          advanceWidth: baseGlyph.advanceWidth,
+          path: newPath
+        });
+
+        if (!isMissing) glyphs[existing.index] = newGlyph;
+        else glyphs.push(newGlyph);
+      });
+
+      const newFont = new opentype.Font({
+        familyName: 'RHINO-' + (fontObj.names.fontFamily?.en || baseName).replace(/(\sVN|\+AVH)$/, '').replace(/^RHINO-/, ''),
+        styleName: fontObj.names.fontSubfamily?.en || 'Regular',
+        unitsPerEm: fontObj.unitsPerEm,
+        ascender: fontObj.ascender,
+        descender: fontObj.descender,
+        glyphs
+      });
+      if (fontObj.kerningPairs) newFont.kerningPairs = { ...fontObj.kerningPairs };
+
+      const buf = newFont.toArrayBuffer();
+      try {
+        if (origBuf && origBuf.byteLength > 12) {
+          return preserveOriginalFontTables(origBuf, buf, ['kern', 'GPOS', 'GDEF']);
+        }
+      } catch (_) {}
+      return buf;
+    }
+
+    if (syncFamilyOverridesBtn) {
+      syncFamilyOverridesBtn.addEventListener('click', () => {
+        if (fontFamilyItems.length <= 1) return;
+        const snapshot = JSON.parse(JSON.stringify(manualVnOverrides));
+        const countOv = Object.keys(snapshot).length;
+        if (!countOv) {
+          notify('Chưa có chỉnh sửa dấu', 'Hãy chỉnh ít nhất 1 ký tự rồi bấm đồng bộ cho cả Family.');
+          return;
+        }
+        saveCurrentFontToFamilyState();
+        fontFamilyItems.forEach((item, idx) => {
+          if (idx === activeFontFamilyIdx) return;
+          item.overrides = JSON.parse(JSON.stringify(snapshot));
+        });
+        notify('Đã đồng bộ cả Family', `Đã sao chép thông số của ${countOv} ký tự sang ${fontFamilyItems.length - 1} kiểu dáng còn lại.`);
+      });
+    }
+
+    if (exportFamilyZipBtn) {
+      exportFamilyZipBtn.addEventListener('click', async () => {
+        if (!fontFamilyItems.length) return;
+        saveCurrentFontToFamilyState();
+        exportFamilyZipBtn.disabled = true;
+        const origLabel = exportFamilyZipBtn.textContent;
+        exportFamilyZipBtn.textContent = 'Đang xuất ZIP...';
+        try {
+          const zip = new JSZip();
+          let okCount = 0;
+          for (let i = 0; i < fontFamilyItems.length; i++) {
+            const item = fontFamilyItems[i];
+            if (!item.font) continue;
+            exportFamilyZipBtn.textContent = `Đang xử lý ${i + 1}/${fontFamilyItems.length}...`;
+            const finalBuf = buildFontBufferWithOverrides(item.font, item.buffer, item.baseName, item.overrides || {});
+            zip.file(`RHINO-${item.baseName}.ttf`, finalBuf);
+            okCount++;
+          }
+          if (!okCount) {
+            notify('Không thể xuất ZIP', 'Không có file font hợp lệ nào hỗ trợ chỉnh sửa vector.');
+            return;
+          }
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const famZipName = `RHINO-${(fontFamilyItems[0].baseName || 'family').replace(/[-_](regular|bold|light|medium|italic|black|thin).*$/i, '')}-family.zip`;
+          downloadBlob(zipBlob, famZipName);
+          notify('Hoàn tất xuất cả Family', `Đã đóng gói ${okCount} file font (RHINO-*.ttf) kèm kerning gốc.`);
+        } catch (err) {
+          notify('Lỗi xuất ZIP Family', err.message);
+        } finally {
+          exportFamilyZipBtn.disabled = false;
+          exportFamilyZipBtn.textContent = origLabel;
+        }
+      });
+    }
 
     async function handleFontFile(file) {
       const ext = file.name.split('.').pop().toLowerCase();
